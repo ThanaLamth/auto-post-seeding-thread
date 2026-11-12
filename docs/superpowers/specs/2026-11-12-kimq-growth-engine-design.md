@@ -6,11 +6,17 @@
 
 ## 1. Mục tiêu
 
-Hệ thống AI chạy **100% tự động** trên tài sản sở hữu của KimQ: tự nghiên cứu bài viral, tự tạo content, tự đăng, tự trả lời comment, tự đo kết quả và tự cải thiện hằng ngày bằng loop + machine learning — để đẩy 1 sản phẩm KimQ.
+Hệ thống AI chạy **100% tự động** trên tài sản sở hữu của KimQ: tự nghiên cứu bài viral, tự tạo content, tự đăng, tự trả lời comment, tự đo kết quả và tự cải thiện hằng ngày bằng loop + machine learning — để kéo traffic về sản phẩm **KimQ Studio** (https://studio.kimq.tech/).
 
-**Thước đo thành công (North Star):** số lead/đơn hàng có nguồn từ social mỗi tuần (đo qua UTM + mã ưu đãi), không phải lượt view.
+**Thước đo thành công (North Star):** số lượt click/phiên truy cập về studio.kimq.tech có nguồn từ social mỗi tuần, đo bằng link UTM + GA4 (`G-5YDDS9YPER`).
 
 Chỉ số phụ: reward trung bình 7 ngày tăng theo tuần; ≥90% bài qua cổng QC không phải viết lại quá 2 lần; 0 acc bị khóa.
+
+## 1b. Sản phẩm
+
+KimQ Studio là web app tạo ảnh và video bằng AI với câu lệnh tiếng Việt và hàng trăm mẫu dùng thử ngay. Video 10–30 giây tạo từ mô tả hoặc từ một ảnh. Mẫu chia theo chủ đề: chân dung, sản phẩm/bán hàng, đồ ăn/quán xá, phim ngắn, vlog, thời trang, làm đẹp, dịp lễ, nghệ thuật, giáo dục, dịch vụ, thương hiệu. Người dùng có hạn mức lượt tạo mỗi ngày và để lại email để được nâng hạn mức.
+
+Hành động mục tiêu của mọi bài: click vào studio.kimq.tech và thử tạo một ảnh/video. Content nên khoe kết quả tạo bằng chính KimQ Studio (trước/sau, câu lệnh tiếng Việt → kết quả) để người xem thấy ngay giá trị.
 
 ## 2. Phạm vi
 
@@ -61,14 +67,23 @@ Ràng buộc: API Meta **không đăng được lên Facebook cá nhân** → ac
 
 - Các agent **không gọi trực tiếp nhau**; giao tiếp qua bảng Postgres + hàng đợi Redis.
 - Mỗi agent = một job Python, prompt riêng, chạy theo lịch (Windows Task Scheduler) hoặc theo trigger hàng đợi.
-- LLM: gọi qua lớp `llm_client` dùng chung (proxy tương thích OpenAI). QC dùng **model khác** với Writer.
+- LLM: gọi qua lớp `llm_client` dùng chung tới CLIProxyAPI (cùng config với Codex trên máy: `base_url` trong `~/.codex/config.toml`, key trong biến môi trường `CLIPROXYAPI_API_KEY`). QC dùng **model khác họ** với Writer.
+
+| Vai trò | Model mặc định (CLIProxyAPI) |
+|---|---|
+| Writer, Strategist, Community | `gpt-6.1-sol` |
+| Editor/QC, claim check | `claude-sonnet-5-5` |
+| Researcher, Optimizer (phân tích) | `gpt-6-astra` |
+| Ảnh/thumbnail | `gpt-image-2.6` |
+
+Model nằm trong `config/models.yaml` để đổi không cần sửa code.
 
 ## 5. Brand Brain — `product-marketing.md`
 
 Theo chuẩn skill `product-marketing`. File nằm trong repo, mọi thay đổi có version + changelog.
 
 Các mục:
-1. Sản phẩm: tên, giá, công dụng, link mua, mã ưu đãi theo kênh.
+1. Sản phẩm: KimQ Studio, công dụng, hạn mức miễn phí, link https://studio.kimq.tech/ và quy tắc gắn UTM theo kênh.
 2. Khách hàng mục tiêu: nỗi đau, ngôn ngữ thật của khách (trích nguyên văn).
 3. Định vị & khác biệt so với đối thủ.
 4. Giọng văn: slogan "Ancient Wisdom · Modern Intelligence", màu `#C9A42A`/`#080808`, từ cấm.
@@ -110,7 +125,7 @@ Mục 1–6 do người viết, hệ thống **không được tự sửa**. M�
 - **Self-check:** cổng QC (mục 9).
 - **State:** `briefs.id` idempotent; `drafts.content_hash` chống trùng.
 - **Stop:** QC fail 3 lần liên tiếp → bỏ brief; kill switch/acc paused → không đăng.
-- **Output:** bài đã đăng + comment ghim CTA (link UTM + mã ưu đãi).
+- **Output:** bài đã đăng + comment ghim CTA (link UTM về studio.kimq.tech).
 
 ### L3 — Reply-triage (Community)
 - **Cadence:** 15 phút. **Acts when:** có comment chưa xử lý trên bài của KimQ.
@@ -126,7 +141,7 @@ Mục 1–6 do người viết, hệ thống **không được tự sửa**. M�
 ### L4 — Format-finding / Bandit (Analyst → Optimizer)
 - **Cadence:** hằng ngày, chỉ chấm bài ≥48h tuổi. Chi tiết mục 8.
 - **Acts when:** có bài mới đủ 48h; arm có đủ dữ liệu để đổi trạng thái.
-- **Self-check:** chọn winner theo lead/đơn, không theo view; số liệu thiếu/bất thường → không cập nhật.
+- **Self-check:** chọn winner theo click về web, không theo view; số liệu thiếu/bất thường → không cập nhật.
 - **State:** `arm_stats` (alpha, beta, n), `metrics` khóa theo (post_id, mốc giờ).
 - **Stop:** tracking lỗi (0 click toàn bộ > 2 ngày) → không học, báo "dữ liệu nghi lỗi".
 
@@ -142,10 +157,10 @@ Mục tiêu: bài mới có tín hiệu tương tác sớm, có social proof và
 
 | Bước | Mức tự động | Trigger | Hành động |
 |---|---|---|---|
-| S1 Comment ghim CTA | 100% | Ngay sau khi đăng | Acc đăng bài tự comment link UTM + mã ưu đãi và ghim |
+| S1 Comment ghim CTA | 100% | Ngay sau khi đăng | Acc đăng bài tự comment link UTM về studio.kimq.tech + gợi ý mẫu để thử, rồi ghim |
 | S2 Tương tác chéo A↔B | 100% | 10–30 phút sau khi đăng (ngẫu nhiên) | Acc còn lại cùng nền tảng like, share, và comment một ý bổ sung thật (mẹo dùng, hậu trường, câu hỏi gợi mở) theo Brand Brain |
 | S3 Social proof thật | 100% | Hằng ngày | Lấy review/feedback của người đã mua thật và đã đồng ý, tạo brief "khách nói gì" cho Strategist; dùng trích dẫn thật khi trả lời comment hỏi chất lượng |
-| S4 Kích hoạt người tương tác | 100% | Có comment hỏi mua/quan tâm | Gửi inbox mã ưu đãi hoặc mời dùng thử trong khung 24h cho phép của Meta |
+| S4 Kích hoạt người tương tác | 100% | Có comment hỏi mua/quan tâm | Gửi inbox link dùng thử (UTM) kèm mẫu phù hợp với câu hỏi, trong khung 24h cho phép của Meta |
 | S5 Nhân viên chia sẻ | Bán tự động | Bài thắng theo bandit | Gửi gợi ý nội dung qua Telegram cho nhân viên KimQ share bằng acc thật |
 
 - **Self-check:** comment S2 phải có nội dung mới so với caption, không khen chung chung, không giả vai khách hàng; review S3 phải có `consent = true`.
@@ -160,7 +175,7 @@ Mục tiêu: bài mới có tín hiệu tương tác sớm, có social proof và
 
 ```
 reward = 0.5 * z(lead_rate) + 0.3 * z(engagement_rate) + 0.2 * z(retention_or_reach)
-lead_rate        = (clicks UTM + đơn có mã ưu đãi * 5) / reach
+lead_rate        = GA4 sessions có utm_content = post_id / reach
 engagement_rate  = (comment*2 + share*3 + save*2 + like) / reach
 retention_or_reach = avg watch % (video) hoặc reach / follower
 z(x) = chuẩn hóa theo median & MAD của 30 bài gần nhất của chính acc đó
@@ -233,7 +248,7 @@ PII: không lưu tên/nội dung người comment dạng thô trong log; dùng i
 - Video: onetake pipeline (`C:\Users\admin\onetake`) theo skill `video-kimq`.
 - Embedding: `bge-m3` (local) hoặc API.
 - Thông báo & kill switch: Telegram bot.
-- Tracking: link UTM + mã ưu đãi theo acc/bài; đơn hàng nhập từ nguồn bán (cần xác định).
+- Tracking: link UTM theo acc/bài (`utm_source`=nền tảng, `utm_medium`=social, `utm_campaign`=acc, `utm_content`=post_id); đọc phiên truy cập bằng GA4 Data API (property của `G-5YDDS9YPER`), cộng link clicks từ insights của nền tảng.
 - Skill tham chiếu cài vào `~/.codex/skills`: product-marketing, marketing-loops, social, video, ab-testing, analytics, copywriting.
 
 ## 13. Lộ trình
@@ -246,10 +261,15 @@ PII: không lưu tên/nội dung người comment dạng thô trong log; dùng i
 | 4 | L1 research + L5 learnings + rollback | Learnings v2 được ghi tự động |
 | 5+ | L6 bước S5 (nhân viên share); TikTok (sau audit), YouTube/Threads/X; LightGBM khi ≥300 bài | |
 
-## 14. Câu hỏi mở
+## 14. Quyết định đã chốt
 
-1. Sản phẩm KimQ cụ thể: tên, giá, link bán, khách hàng mục tiêu?
-2. Nguồn dữ liệu đơn hàng để đo lead/đơn (website, Shopee, inbox…)?
-3. Đã có Page/IG cho acc B (founder) chưa?
-4. Proxy/model LLM sẽ dùng (endpoint tương thích OpenAI nào)?
-5. Có danh sách khách đã mua và đồng ý cho dùng review chưa?
+| Câu hỏi | Quyết định |
+|---|---|
+| Sản phẩm | KimQ Studio — https://studio.kimq.tech/ |
+| Đo kết quả | Click/phiên truy cập về web qua UTM + GA4 |
+| Acc B (founder) | Đã có Facebook Page và Instagram |
+| LLM | CLIProxyAPI theo config Codex trên máy |
+| Review khách | Đã có danh sách khách đồng ý, dùng cho L6 S3 |
+| Ngân sách | Giai đoạn này thuần organic, chưa KOC, chưa boost |
+
+Việc cần chuẩn bị trước khi code: quyền đọc GA4 Data API (service account), Meta app + token cho 2 Page và 2 IG, Telegram bot token.
