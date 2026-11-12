@@ -65,16 +65,17 @@ Ràng buộc: API Meta **không đăng được lên Facebook cá nhân** → ac
    GUARDRAILS (bao toàn hệ thống): giới hạn bài/ngày · tự rollback · tự dừng acc · kill switch
 ```
 
-- Các agent **không gọi trực tiếp nhau**; giao tiếp qua bảng Postgres + hàng đợi Redis.
+- Các agent **không gọi trực tiếp nhau**; giao tiếp qua bảng Postgres (cột `status` + `run_after` làm hàng đợi). Redis chỉ thêm khi khối lượng job cần.
 - Mỗi agent = một job Python, prompt riêng, chạy theo lịch (Windows Task Scheduler) hoặc theo trigger hàng đợi.
 - LLM: gọi qua lớp `llm_client` dùng chung tới CLIProxyAPI (cùng config với Codex trên máy: `base_url` trong `~/.codex/config.toml`, key trong biến môi trường `CLIPROXYAPI_API_KEY`). QC dùng **model khác họ** với Writer.
 
 | Vai trò | Model mặc định (CLIProxyAPI) |
 |---|---|
-| Writer, Strategist, Community | `gpt-6.1-sol` |
-| Editor/QC, claim check | `claude-sonnet-5-5` |
-| Researcher, Optimizer (phân tích) | `gpt-6-astra` |
-| Ảnh/thumbnail | `gpt-image-2.6` |
+| Writer, Strategist, Community | `claude-sonnet-5-5` → `gpt-6.1-sol` → `gemini-3.8-flash-high` |
+| Editor/QC, claim check | `gemini-3.8-flash-high` → `gpt-6.1-sol` → `gpt-6-sol` |
+| Researcher, Optimizer (phân tích) | `claude-opus-5` → `gpt-6-astra` |
+
+Mỗi vai trò có danh sách dự phòng: model đầu bị 429/cooldown thì gọi model kế tiếp; hết danh sách thì bỏ lượt và báo Telegram. Kiểm tra ngày 2026-11-12: proxy không có endpoint embeddings, model ảnh `gpt-image-*` đang cooldown.
 
 Model nằm trong `config/models.yaml` để đổi không cần sửa code.
 
@@ -157,10 +158,10 @@ Mục tiêu: bài mới có tín hiệu tương tác sớm, có social proof và
 
 | Bước | Mức tự động | Trigger | Hành động |
 |---|---|---|---|
-| S1 Comment ghim CTA | 100% | Ngay sau khi đăng | Acc đăng bài tự comment link UTM về studio.kimq.tech + gợi ý mẫu để thử, rồi ghim |
-| S2 Tương tác chéo A↔B | 100% | 10–30 phút sau khi đăng (ngẫu nhiên) | Acc còn lại cùng nền tảng like, share, và comment một ý bổ sung thật (mẹo dùng, hậu trường, câu hỏi gợi mở) theo Brand Brain |
+| S1 Comment ghim CTA | 100% | Ngay sau khi đăng | Acc đăng bài tự comment đầu tiên: link UTM về studio.kimq.tech + gợi ý mẫu để thử. Graph API không hỗ trợ ghim comment, nên đây là comment đầu tiên của bài |
+| S2 Tương tác chéo A↔B | 100% | 10–30 phút sau khi đăng (ngẫu nhiên) | Facebook: Page còn lại comment một ý bổ sung thật (mẹo dùng, hậu trường, câu hỏi gợi mở) theo Brand Brain. Graph API không cho Page like/share bài của Page khác; Instagram API không cho comment lên bài của acc khác, nên S2 chỉ chạy trên Facebook. Lỗi quyền → tắt S2 cho cặp acc đó và báo |
 | S3 Social proof thật | 100% | Hằng ngày | Lấy review/feedback của người đã mua thật và đã đồng ý, tạo brief "khách nói gì" cho Strategist; dùng trích dẫn thật khi trả lời comment hỏi chất lượng |
-| S4 Kích hoạt người tương tác | 100% | Có comment hỏi mua/quan tâm | Gửi inbox link dùng thử (UTM) kèm mẫu phù hợp với câu hỏi, trong khung 24h cho phép của Meta |
+| S4 Kích hoạt người tương tác | 100% | Có comment hỏi mua/quan tâm | Facebook: gửi private reply (1 tin cho mỗi comment, theo giới hạn của Meta) kèm link dùng thử (UTM). Instagram để giai đoạn sau |
 | S5 Nhân viên chia sẻ | Bán tự động | Bài thắng theo bandit | Gửi gợi ý nội dung qua Telegram cho nhân viên KimQ share bằng acc thật |
 
 - **Self-check:** comment S2 phải có nội dung mới so với caption, không khen chung chung, không giả vai khách hàng; review S3 phải có `consent = true`.
@@ -199,7 +200,7 @@ win  = reward > 0   (tốt hơn mức thường của acc)
 
 Thứ tự, fail ở bước nào dừng ở đó:
 1. **Kiểm tra cứng (code):** từ cấm; độ dài/hashtag theo nền tảng; link phải là link UTM hợp lệ; media đúng tỉ lệ/thời lượng.
-2. **Trùng lặp:** cosine similarity embedding với bài 90 ngày gần nhất < 0.9.
+2. **Trùng lặp:** độ giống Jaccard trên cụm 3 từ với bài 90 ngày gần nhất < 0.6.
 3. **Claim check (LLM, model khác Writer):** mọi khẳng định về sản phẩm phải map được vào "Claim được phép".
 4. **Brand & chất lượng (LLM):** chấm 1–10 theo giọng văn, hook, CTA; pass khi ≥7.
 5. Fail → Writer viết lại kèm lý do, tối đa 2 lần; vẫn fail → bỏ brief, log.
@@ -218,7 +219,7 @@ Thứ tự, fail ở bước nào dừng ở đó:
 
 Ngưỡng nằm trong `config/guardrails.yaml`, không agent nào được tự sửa.
 
-## 11. Dữ liệu (Postgres 16 + pgvector)
+## 11. Dữ liệu (Postgres 16)
 
 | Bảng | Cột chính |
 |---|---|
@@ -227,7 +228,7 @@ Ngưỡng nằm trong `config/guardrails.yaml`, không agent nào được tự 
 | `arms` | id, format, hook_type, topic, status(candidate/active/retired), source_outlier_id |
 | `arm_stats` | arm_id, account_id, alpha, beta, n, updated_at |
 | `briefs` | id, account_id, arm_id, is_holdout, topic, scheduled_for, status |
-| `drafts` | id, brief_id, variant, caption, script, media_path, content_hash, embedding vector, prompt_version_id |
+| `drafts` | id, brief_id, variant, caption, script, media_path, content_hash, prompt_version_id |
 | `qc_results` | draft_id, step, passed, score, reasons jsonb |
 | `posts` | id, draft_id, account_id, platform_post_id, utm, promo_code, posted_at |
 | `metrics` | post_id, checkpoint(24h/48h/7d), reach, views, watch_pct, likes, comments, shares, saves, clicks, orders, reward |
@@ -244,9 +245,9 @@ PII: không lưu tên/nội dung người comment dạng thô trong log; dùng i
 
 ## 12. Công nghệ
 
-- Python 3.12, Postgres 16 (+ `pgvector`), Redis (hàng đợi), Windows Task Scheduler.
-- Video: onetake pipeline (`C:\Users\admin\onetake`) theo skill `video-kimq`.
-- Embedding: `bge-m3` (local) hoặc API.
+- Python 3.12, Postgres 16, Windows Task Scheduler; bí mật để trong `.env` (không commit).
+- Ảnh (giai đoạn 1): Producer ghép card 1080×1350 từ ảnh/video thật tạo bằng KimQ Studio (thư mục `assets/showcase/`) + hook màu vàng thương hiệu.
+- Video (giai đoạn sau): onetake pipeline (`C:\Users\admin\onetake`) theo skill `video-kimq`.
 - Thông báo & kill switch: Telegram bot.
 - Tracking: link UTM theo acc/bài (`utm_source`=nền tảng, `utm_medium`=social, `utm_campaign`=acc, `utm_content`=post_id); đọc phiên truy cập bằng GA4 Data API (property của `G-5YDDS9YPER`), cộng link clicks từ insights của nền tảng.
 - Skill tham chiếu cài vào `~/.codex/skills`: product-marketing, marketing-loops, social, video, ab-testing, analytics, copywriting.
