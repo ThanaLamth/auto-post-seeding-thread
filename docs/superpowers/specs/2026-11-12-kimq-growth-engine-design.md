@@ -19,6 +19,7 @@ Chỉ số phụ: reward trung bình 7 ngày tăng theo tuần; ≥90% bài qua 
 - Đăng bài, comment ghim CTA, trả lời comment trên chính bài của KimQ.
 - Research bài viral/đối thủ từ dữ liệu công khai, trong giới hạn ToS/rate limit.
 - Học từ số liệu (bandit), tự cập nhật playbook/prompt có version và rollback.
+- **Seeding minh bạch (L6):** tạo tín hiệu sớm và social proof bằng acc công khai danh tính KimQ, khách hàng thật và KOC có ghi rõ #ad.
 
 ### Ngoài phạm vi (không làm)
 - Seeding: acc giả danh khách hàng, comment/tương tác chéo giữa các acc để tạo độ phổ biến giả.
@@ -27,7 +28,7 @@ Chỉ số phụ: reward trung bình 7 ngày tăng theo tuần; ≥90% bài qua 
 - Chạy quảng cáo trả phí, thay đổi ngân sách.
 
 ### Để giai đoạn sau (có người duyệt)
-- Growth: trả lời thread ngoài bằng acc KimQ, chương trình UGC/KOC có ghi rõ #ad.
+- Growth: trả lời thread ngoài bằng acc KimQ (người duyệt).
 
 ## 3. Nền tảng & tài khoản
 
@@ -51,6 +52,7 @@ Ràng buộc: API Meta **không đăng được lên Facebook cá nhân** → ac
        │            └──── Optimizer (bandit) ◄── Analyst ◄──── metrics ─┴── comments ─┘
        └──────────────── Learnings (ghi vào Brand Brain, có version)
 
+   Seeder (L6) bám theo Scheduler: comment ghim, tương tác chéo A↔B, social proof, inbox, KOC
    Reporter đọc Analyst → báo cáo ngày/tuần qua Telegram
    GUARDRAILS (bao toàn hệ thống): giới hạn bài/ngày · tự rollback · tự dừng acc · kill switch
 ```
@@ -85,6 +87,7 @@ Mục 1–6 do người viết, hệ thống **không được tự sửa**. M�
 | Publisher | Editor/QC | draft + media | `qc_results` pass/fail + lý do | Theo hàng đợi |
 | Publisher | Scheduler | draft đã pass | `posts` + comment ghim CTA | Theo khung giờ |
 | Publisher | Community | comment mới | trả lời / ẩn / ticket | Mỗi 15 phút |
+| MKT | Seeder | bài vừa đăng, review khách thật, danh sách KOC | comment ghim, tương tác chéo A↔B, bài social proof, inbox, lời mời KOC | Theo trigger sau khi đăng + hằng ngày |
 | MKT | Analyst | API insights | `metrics` (24h, 48h, 7 ngày), reward | Hằng ngày 22:00 |
 | MKT | Optimizer | metrics, arms | cập nhật bandit, Learnings, prompt version | Hằng ngày 23:00 |
 | MKT | Reporter | metrics, events | tin Telegram ngày/tuần | 23:30 / T2 09:00 |
@@ -131,6 +134,26 @@ Mục 1–6 do người viết, hệ thống **không được tự sửa**. M�
 - **Stop:** không có quy luật đạt chuẩn → không ghi; nguồn dữ liệu lỗi → báo "stale data".
 - **Output:** Learnings version mới, báo cáo tuần.
 
+### L6 — Seeding minh bạch (Seeder)
+
+Mục tiêu: bài mới có tín hiệu tương tác sớm, có social proof và có người thật nói về sản phẩm. Mọi hành động dùng danh tính thật: acc KimQ, acc founder ghi rõ làm tại KimQ, khách hàng thật, KOC có ghi rõ #ad.
+
+| Bước | Mức tự động | Trigger | Hành động |
+|---|---|---|---|
+| S1 Comment ghim CTA | 100% | Ngay sau khi đăng | Acc đăng bài tự comment link UTM + mã ưu đãi và ghim |
+| S2 Tương tác chéo A↔B | 100% | 10–30 phút sau khi đăng (ngẫu nhiên) | Acc còn lại cùng nền tảng like, share, và comment một ý bổ sung thật (mẹo dùng, hậu trường, câu hỏi gợi mở) theo Brand Brain |
+| S3 Social proof thật | 100% | Hằng ngày | Lấy review/feedback của người đã mua thật và đã đồng ý, tạo brief "khách nói gì" cho Strategist; dùng trích dẫn thật khi trả lời comment hỏi chất lượng |
+| S4 Kích hoạt người tương tác | 100% | Có comment hỏi mua/quan tâm | Gửi inbox mã ưu đãi hoặc mời dùng thử trong khung 24h cho phép của Meta |
+| S5 Product seeding KOC | Bán tự động | Hằng tuần | AI tìm KOC/micro-creator đúng ngách, chấm độ phù hợp, soạn lời mời; người bấm gửi và gửi sản phẩm; hệ thống theo dõi bài của KOC (bắt buộc #ad), lấy số liệu vào Analyst |
+| S6 Nhân viên chia sẻ | Bán tự động | Bài thắng theo bandit | Gửi gợi ý nội dung qua Telegram cho nhân viên KimQ share bằng acc thật |
+| S7 Boost trả phí | Bán tự động | Bài có P(win) ≥ 0.8 sau 48h | Đề xuất boost kèm ngân sách trong trần; người bấm duyệt |
+
+- **Self-check:** comment S2 phải có nội dung mới so với caption, không khen chung chung, không giả vai khách hàng; review S3 phải có `consent = true`.
+- **State:** `seeding_actions` khóa theo (post_id, step, account_id) để mỗi bước chạy 1 lần mỗi bài.
+- **Stop:** chạm giới hạn ở mục 10 → bỏ qua bước đó; acc paused → bỏ qua; kill switch → dừng.
+- **Output:** `seeding_actions`, danh sách KOC + trạng thái, đề xuất boost trong báo cáo ngày.
+- **Đo hiệu quả:** bài có S2 và bài không có S2 (ngẫu nhiên 20%) được so reward để biết tương tác chéo có giúp thật không; KOC đo theo mã ưu đãi riêng.
+
 ## 8. Machine learning
 
 ### 8.1 Reward (mỗi bài, tại mốc 7 ngày; ước lượng sớm tại 48h)
@@ -174,6 +197,9 @@ Thứ tự, fail ở bước nào dừng ở đó:
 | Giới hạn reply | ≤30 reply/acc/giờ | Community | Tạm dừng 1h |
 | Tự rollback | reward TB 7 ngày giảm >20% so với 7 ngày trước, hoặc comment tiêu cực >15% | Optimizer | Quay về Learnings/prompt version trước, báo |
 | Tự dừng acc | Cảnh báo/gỡ bài từ nền tảng, reach giảm >70%, hoặc lỗi API 5 lần liên tiếp | Scheduler, Community | Pause acc 48h, báo Telegram |
+| Tương tác chéo | ≤1 comment chéo/bài; ≤2 bài/acc/ngày được tương tác chéo | Seeder | Bỏ qua S2 |
+| Inbox | Chỉ gửi trong khung 24h sau khi người dùng tương tác; ≤1 tin/người/7 ngày | Seeder | Bỏ qua S4 |
+| Trần boost | ≤ ngân sách tuần trong `guardrails.yaml`; ≤20% ngân sách/bài | Seeder | Không đề xuất vượt trần |
 | Kill switch | Lệnh `/stop` Telegram hoặc `system_state.kill_switch = true` | Tất cả | Mọi job kiểm tra trước khi chạy, dừng ngay |
 
 Ngưỡng nằm trong `config/guardrails.yaml`, không agent nào được tự sửa.
@@ -196,6 +222,9 @@ Ngưỡng nằm trong `config/guardrails.yaml`, không agent nào được tự 
 | `prompt_versions` | id, agent, version, prompt, status, created_at |
 | `learnings` | version, rule, evidence jsonb, status, created_at |
 | `guardrail_events` | id, rule, account_id, detail jsonb, created_at |
+| `seeding_actions` | id, post_id, step(S1–S7), account_id, payload, status, created_at |
+| `customer_reviews` | id, source, text, rating, consent, consent_at, used_in_post_id |
+| `koc_partners` | id, platform, handle, niche_score, status(invited/accepted/shipped/posted), promo_code, post_url |
 | `system_state` | key, value (kill_switch, …) |
 
 PII: không lưu tên/nội dung người comment dạng thô trong log; dùng id nền tảng + hash.
@@ -215,9 +244,9 @@ PII: không lưu tên/nội dung người comment dạng thô trong log; dùng i
 |---|---|---|
 | 1 | Brand Brain v1, schema DB, đăng ký Meta app + nộp audit TikTok, Telegram bot + kill switch, QC gate | QC chạy được trên draft mẫu |
 | 2 | L2 + L3 tự động trên FB + IG (4 acc) | Đăng đều 7 ngày không lỗi, reply tự động |
-| 3 | Analyst + reward + L4 bandit | Bandit cập nhật hằng ngày, báo cáo ngày |
+| 3 | Analyst + reward + L4 bandit; L6 bước S1–S4 | Bandit cập nhật hằng ngày, seeding tự chạy sau mỗi bài |
 | 4 | L1 research + L5 learnings + rollback | Learnings v2 được ghi tự động |
-| 5+ | TikTok (sau audit), YouTube/Threads/X; LightGBM khi ≥300 bài | |
+| 5+ | L6 bước S5–S7 (KOC, nhân viên, boost); TikTok (sau audit), YouTube/Threads/X; LightGBM khi ≥300 bài | |
 
 ## 14. Câu hỏi mở
 
@@ -225,3 +254,5 @@ PII: không lưu tên/nội dung người comment dạng thô trong log; dùng i
 2. Nguồn dữ liệu đơn hàng để đo lead/đơn (website, Shopee, inbox…)?
 3. Đã có Page/IG cho acc B (founder) chưa?
 4. Proxy/model LLM sẽ dùng (endpoint tương thích OpenAI nào)?
+5. Ngân sách boost/tuần và ngân sách gửi sản phẩm cho KOC?
+6. Có danh sách khách đã mua và đồng ý cho dùng review chưa?
