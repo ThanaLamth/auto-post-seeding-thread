@@ -116,7 +116,7 @@ Mục 1–6 do người viết, hệ thống **không được tự sửa**. M�
   - khác/không chắc (confidence < 0.7): trả lời trung tính an toàn hoặc bỏ qua + log.
 - **Self-check:** câu trả lời không chứa claim ngoài danh sách; không trả lời 2 lần một comment.
 - **State:** `comments.platform_comment_id` unique, cột `handled_at`.
-- **Stop:** > N reply/giờ/acc → tạm dừng; lỗi API → backoff.
+- **Stop:** vượt giới hạn reply (mục 10) → tạm dừng 1h; lỗi API → backoff.
 
 ### L4 — Format-finding / Bandit (Analyst → Optimizer)
 - **Cadence:** hằng ngày, chỉ chấm bài ≥48h tuổi. Chi tiết mục 8.
