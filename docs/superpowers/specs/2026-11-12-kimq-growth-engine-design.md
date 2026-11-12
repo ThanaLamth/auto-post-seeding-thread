@@ -1,0 +1,227 @@
+# KimQ Growth Engine — Design Spec
+
+- Ngày: 2026-11-12
+- Trạng thái: Draft — chờ duyệt
+- Tham chiếu: whiteboard "KimQ - Branding: Loop + Machine Learning", repo `coreyhaines31/marketingskills` (product-marketing, marketing-loops, social)
+
+## 1. Mục tiêu
+
+Hệ thống AI chạy **100% tự động** trên tài sản sở hữu của KimQ: tự nghiên cứu bài viral, tự tạo content, tự đăng, tự trả lời comment, tự đo kết quả và tự cải thiện hằng ngày bằng loop + machine learning — để đẩy 1 sản phẩm KimQ.
+
+**Thước đo thành công (North Star):** số lead/đơn hàng có nguồn từ social mỗi tuần (đo qua UTM + mã ưu đãi), không phải lượt view.
+
+Chỉ số phụ: reward trung bình 7 ngày tăng theo tuần; ≥90% bài qua cổng QC không phải viết lại quá 2 lần; 0 acc bị khóa.
+
+## 2. Phạm vi
+
+### Trong phạm vi
+- Mỗi nền tảng 2 tài khoản **công khai danh tính KimQ**: (A) trang/acc thương hiệu KimQ, (B) acc founder/nhân viên ghi rõ "làm tại KimQ" trong bio.
+- Đăng bài, comment ghim CTA, trả lời comment trên chính bài của KimQ.
+- Research bài viral/đối thủ từ dữ liệu công khai, trong giới hạn ToS/rate limit.
+- Học từ số liệu (bandit), tự cập nhật playbook/prompt có version và rollback.
+
+### Ngoài phạm vi (không làm)
+- Seeding: acc giả danh khách hàng, comment/tương tác chéo giữa các acc để tạo độ phổ biến giả.
+- Tự động comment vào bài/thread/group của người khác.
+- Đăng bài qua trình duyệt antidetect (GenLogin/Agents Local). Chỉ dùng API chính thức.
+- Chạy quảng cáo trả phí, thay đổi ngân sách.
+
+### Để giai đoạn sau (có người duyệt)
+- Growth: trả lời thread ngoài bằng acc KimQ, chương trình UGC/KOC có ghi rõ #ad.
+
+## 3. Nền tảng & tài khoản
+
+| Giai đoạn | Nền tảng | Acc A (brand) | Acc B (founder) | API |
+|---|---|---|---|---|
+| 1 | Facebook | Page KimQ | Page thứ 2 (founder/chuyên gia) | Meta Graph API |
+| 1 | Instagram | IG Business KimQ | IG Creator founder | Instagram Graph API |
+| 2 | TikTok | KimQ | founder | TikTok Content Posting API (cần audit, nộp sớm) |
+| 3 | YouTube Shorts, Threads, X | | | YouTube Data API, Threads API, X API |
+
+Ràng buộc: API Meta **không đăng được lên Facebook cá nhân** → acc B trên Facebook phải là Page. TikTok khi chưa audit chỉ đăng chế độ riêng tư.
+
+## 4. Kiến trúc tổng quan
+
+```
+                    product-marketing.md (Brand Brain) — mọi agent đọc
+                                     │
+   MKT Team                                            Content Publisher
+   Researcher → Strategist ──brief──►  Writer → Producer → Editor/QC → Scheduler → Community
+       ▲            ▲                                                   │             │
+       │            └──── Optimizer (bandit) ◄── Analyst ◄──── metrics ─┴── comments ─┘
+       └──────────────── Learnings (ghi vào Brand Brain, có version)
+
+   Reporter đọc Analyst → báo cáo ngày/tuần qua Telegram
+   GUARDRAILS (bao toàn hệ thống): giới hạn bài/ngày · tự rollback · tự dừng acc · kill switch
+```
+
+- Các agent **không gọi trực tiếp nhau**; giao tiếp qua bảng Postgres + hàng đợi Redis.
+- Mỗi agent = một job Python, prompt riêng, chạy theo lịch (Windows Task Scheduler) hoặc theo trigger hàng đợi.
+- LLM: gọi qua lớp `llm_client` dùng chung (proxy tương thích OpenAI). QC dùng **model khác** với Writer.
+
+## 5. Brand Brain — `product-marketing.md`
+
+Theo chuẩn skill `product-marketing`. File nằm trong repo, mọi thay đổi có version + changelog.
+
+Các mục:
+1. Sản phẩm: tên, giá, công dụng, link mua, mã ưu đãi theo kênh.
+2. Khách hàng mục tiêu: nỗi đau, ngôn ngữ thật của khách (trích nguyên văn).
+3. Định vị & khác biệt so với đối thủ.
+4. Giọng văn: slogan "Ancient Wisdom · Modern Intelligence", màu `#C9A42A`/`#080808`, từ cấm.
+5. **Claim được phép**: danh sách đóng. Agent chỉ được nói điều có trong danh sách.
+6. FAQ chuẩn + mẫu câu trả lời (giá, ship, cách dùng, đổi trả).
+7. **Learnings**: bảng `version | ngày | quy luật | bằng chứng | trạng thái`. Chỉ Optimizer được ghi.
+
+Mục 1–6 do người viết, hệ thống **không được tự sửa**. Mục 7 hệ thống tự ghi.
+
+## 6. Agents
+
+| Bộ phận | Agent | Input | Output | Lịch |
+|---|---|---|---|---|
+| MKT | Researcher | Danh sách nguồn/hashtag/đối thủ | `outliers` + phân tích hook/format | Hằng tuần (CN) |
+| MKT | Strategist | Brand Brain, outliers, lựa chọn bandit | `briefs` (chủ đề, arm, nền tảng, giờ) | Hằng ngày 07:00 |
+| Publisher | Writer | brief | `drafts` (caption, kịch bản, 3 biến thể hook) | Theo hàng đợi |
+| Publisher | Producer | draft | video (onetake pipeline), ảnh, thumbnail | Theo hàng đợi |
+| Publisher | Editor/QC | draft + media | `qc_results` pass/fail + lý do | Theo hàng đợi |
+| Publisher | Scheduler | draft đã pass | `posts` + comment ghim CTA | Theo khung giờ |
+| Publisher | Community | comment mới | trả lời / ẩn / ticket | Mỗi 15 phút |
+| MKT | Analyst | API insights | `metrics` (24h, 48h, 7 ngày), reward | Hằng ngày 22:00 |
+| MKT | Optimizer | metrics, arms | cập nhật bandit, Learnings, prompt version | Hằng ngày 23:00 |
+| MKT | Reporter | metrics, events | tin Telegram ngày/tuần | 23:30 / T2 09:00 |
+
+## 7. Các loop (theo anatomy 9 phần của `marketing-loops`)
+
+### L1 — Niche-outlier (Researcher)
+- **Cadence:** hằng tuần. **Acts when:** bài trong ngách ≥10× median view của tác giả, hoặc ≥100K view.
+- **Body:** thu thập → tính tỉ lệ so với median tác giả → LLM phân tích hook/format/chủ đề/thời điểm → đề xuất arm mới.
+- **Self-check:** chỉ lấy cấu trúc, không chép lời/hình/footage.
+- **State:** `outliers.source_url` unique; mỗi outlier chuyển thành tối đa 1 arm.
+- **Stop:** không có outlier đạt ngưỡng → bỏ qua; nguồn lỗi/bị chặn → dừng nguồn đó, báo.
+- **Output:** `outliers`, arm ứng viên trạng thái `candidate`.
+
+### L2 — Daily-creative (Strategist → Writer → Producer → QC → Scheduler)
+- **Cadence:** hằng ngày. **Acts when:** hàng chờ đã pass QC của acc < số bài cho phép 2 ngày tới.
+- **Body:** Strategist hỏi bandit chọn arm → tạo brief → Writer viết 3 biến thể → Producer render → QC → Scheduler xếp giờ.
+- **Self-check:** cổng QC (mục 9).
+- **State:** `briefs.id` idempotent; `drafts.content_hash` chống trùng.
+- **Stop:** QC fail 3 lần liên tiếp → bỏ brief; kill switch/acc paused → không đăng.
+- **Output:** bài đã đăng + comment ghim CTA (link UTM + mã ưu đãi).
+
+### L3 — Reply-triage (Community)
+- **Cadence:** 15 phút. **Acts when:** có comment chưa xử lý trên bài của KimQ.
+- **Body:** phân loại {faq, khen, hỏi mua, phàn nàn, toxic/spam, khác} → hành động:
+  - faq/khen/hỏi mua: tự trả lời dựa trên FAQ + Claim được phép (hỏi mua kèm link UTM).
+  - phàn nàn/đổi trả: trả lời mẫu xin lỗi + mời inbox/hotline, tạo `tickets`, báo Telegram.
+  - toxic/spam: ẩn.
+  - khác/không chắc (confidence < 0.7): trả lời trung tính an toàn hoặc bỏ qua + log.
+- **Self-check:** câu trả lời không chứa claim ngoài danh sách; không trả lời 2 lần một comment.
+- **State:** `comments.platform_comment_id` unique, cột `handled_at`.
+- **Stop:** > N reply/giờ/acc → tạm dừng; lỗi API → backoff.
+
+### L4 — Format-finding / Bandit (Analyst → Optimizer)
+- **Cadence:** hằng ngày, chỉ chấm bài ≥48h tuổi. Chi tiết mục 8.
+- **Acts when:** có bài mới đủ 48h; arm có đủ dữ liệu để đổi trạng thái.
+- **Self-check:** chọn winner theo lead/đơn, không theo view; số liệu thiếu/bất thường → không cập nhật.
+- **State:** `arm_stats` (alpha, beta, n), `metrics` khóa theo (post_id, mốc giờ).
+- **Stop:** tracking lỗi (0 click toàn bộ > 2 ngày) → không học, báo "dữ liệu nghi lỗi".
+
+### L5 — Weekly review + Learnings (Optimizer, Reporter)
+- **Cadence:** hằng tuần, T2. **Acts when:** luôn chạy.
+- **Body:** so top/bottom bài theo reward → LLM đề xuất quy luật → chỉ ghi vào Learnings những quy luật có ≥2 bằng chứng độc lập và khác biệt có ý nghĩa (bandit posterior P(tốt hơn) ≥ 0.9) → tạo prompt version mới.
+- **Stop:** không có quy luật đạt chuẩn → không ghi; nguồn dữ liệu lỗi → báo "stale data".
+- **Output:** Learnings version mới, báo cáo tuần.
+
+## 8. Machine learning
+
+### 8.1 Reward (mỗi bài, tại mốc 7 ngày; ước lượng sớm tại 48h)
+
+```
+reward = 0.5 * z(lead_rate) + 0.3 * z(engagement_rate) + 0.2 * z(retention_or_reach)
+lead_rate        = (clicks UTM + đơn có mã ưu đãi * 5) / reach
+engagement_rate  = (comment*2 + share*3 + save*2 + like) / reach
+retention_or_reach = avg watch % (video) hoặc reach / follower
+z(x) = chuẩn hóa theo median & MAD của 30 bài gần nhất của chính acc đó
+win  = reward > 0   (tốt hơn mức thường của acc)
+```
+
+### 8.2 Bandit
+- **Arm** = tổ hợp {format, kiểu hook, chủ đề}. Giờ đăng là bandit riêng (khung giờ × nền tảng).
+- **Thompson Sampling** Beta-Bernoulli trên `win`; prior Beta(1,1); decay 0.97/ngày để thích nghi xu hướng.
+- **Phân bổ:** 80% bài theo bandit, 20% thử arm `candidate` từ L1.
+- **Vòng đời arm:** candidate → active (sau 3 bài) → retired (P(win) < 0.2 sau ≥8 bài).
+- **Holdout:** 10% bài dùng cấu hình baseline cố định để đo hệ thống có tiến bộ thật.
+
+### 8.3 Chấm điểm biến thể (giai đoạn sau)
+- Khi ≥300 bài có reward: train LightGBM (feature: embedding hook/caption bằng `bge-m3`, arm, độ dài, giờ, nền tảng) để chọn 1/3 biến thể của Writer. Trước mốc đó: QC agent chọn biến thể tốt nhất.
+
+### 8.4 Prompt/Playbook version
+- Mỗi prompt agent có `prompt_versions`; version mới được A/B như 1 arm, chỉ thay version cũ khi P(tốt hơn) ≥ 0.9.
+
+## 9. Cổng QC (thay người duyệt)
+
+Thứ tự, fail ở bước nào dừng ở đó:
+1. **Kiểm tra cứng (code):** từ cấm; độ dài/hashtag theo nền tảng; link phải là link UTM hợp lệ; media đúng tỉ lệ/thời lượng.
+2. **Trùng lặp:** cosine similarity embedding với bài 90 ngày gần nhất < 0.9.
+3. **Claim check (LLM, model khác Writer):** mọi khẳng định về sản phẩm phải map được vào "Claim được phép".
+4. **Brand & chất lượng (LLM):** chấm 1–10 theo giọng văn, hook, CTA; pass khi ≥7.
+5. Fail → Writer viết lại kèm lý do, tối đa 2 lần; vẫn fail → bỏ brief, log.
+
+## 10. Guardrails
+
+| Luật | Ngưỡng mặc định | Gắn với | Hành động |
+|---|---|---|---|
+| Giới hạn bài/ngày | 1 bài/acc/ngày; tăng tối đa 3 khi ≥60% bài 7 ngày vượt ngưỡng view; cách nhau ≥3h | Scheduler | Không xếp lịch vượt mức |
+| Giới hạn reply | ≤30 reply/acc/giờ | Community | Tạm dừng 1h |
+| Tự rollback | reward TB 7 ngày giảm >20% so với 7 ngày trước, hoặc comment tiêu cực >15% | Optimizer | Quay về Learnings/prompt version trước, báo |
+| Tự dừng acc | Cảnh báo/gỡ bài từ nền tảng, reach giảm >70%, hoặc lỗi API 5 lần liên tiếp | Scheduler, Community | Pause acc 48h, báo Telegram |
+| Kill switch | Lệnh `/stop` Telegram hoặc `system_state.kill_switch = true` | Tất cả | Mọi job kiểm tra trước khi chạy, dừng ngay |
+
+Ngưỡng nằm trong `config/guardrails.yaml`, không agent nào được tự sửa.
+
+## 11. Dữ liệu (Postgres 16 + pgvector)
+
+| Bảng | Cột chính |
+|---|---|
+| `accounts` | id, platform, role(brand/founder), handle, status(active/paused), paused_until, posts_per_day |
+| `outliers` | id, platform, source_url (unique), author_median, views, ratio, analysis jsonb, created_at |
+| `arms` | id, format, hook_type, topic, status(candidate/active/retired), source_outlier_id |
+| `arm_stats` | arm_id, account_id, alpha, beta, n, updated_at |
+| `briefs` | id, account_id, arm_id, is_holdout, topic, scheduled_for, status |
+| `drafts` | id, brief_id, variant, caption, script, media_path, content_hash, embedding vector, prompt_version_id |
+| `qc_results` | draft_id, step, passed, score, reasons jsonb |
+| `posts` | id, draft_id, account_id, platform_post_id, utm, promo_code, posted_at |
+| `metrics` | post_id, checkpoint(24h/48h/7d), reach, views, watch_pct, likes, comments, shares, saves, clicks, orders, reward |
+| `comments` | id, post_id, platform_comment_id (unique), text_hash, category, confidence, action, reply_text, handled_at |
+| `tickets` | id, comment_id, type, status |
+| `prompt_versions` | id, agent, version, prompt, status, created_at |
+| `learnings` | version, rule, evidence jsonb, status, created_at |
+| `guardrail_events` | id, rule, account_id, detail jsonb, created_at |
+| `system_state` | key, value (kill_switch, …) |
+
+PII: không lưu tên/nội dung người comment dạng thô trong log; dùng id nền tảng + hash.
+
+## 12. Công nghệ
+
+- Python 3.12, Postgres 16 (+ `pgvector`), Redis (hàng đợi), Windows Task Scheduler.
+- Video: onetake pipeline (`C:\Users\admin\onetake`) theo skill `video-kimq`.
+- Embedding: `bge-m3` (local) hoặc API.
+- Thông báo & kill switch: Telegram bot.
+- Tracking: link UTM + mã ưu đãi theo acc/bài; đơn hàng nhập từ nguồn bán (cần xác định).
+- Skill tham chiếu cài vào `~/.codex/skills`: product-marketing, marketing-loops, social, video, ab-testing, analytics, copywriting.
+
+## 13. Lộ trình
+
+| Tuần | Việc | Tiêu chí xong |
+|---|---|---|
+| 1 | Brand Brain v1, schema DB, đăng ký Meta app + nộp audit TikTok, Telegram bot + kill switch, QC gate | QC chạy được trên draft mẫu |
+| 2 | L2 + L3 tự động trên FB + IG (4 acc) | Đăng đều 7 ngày không lỗi, reply tự động |
+| 3 | Analyst + reward + L4 bandit | Bandit cập nhật hằng ngày, báo cáo ngày |
+| 4 | L1 research + L5 learnings + rollback | Learnings v2 được ghi tự động |
+| 5+ | TikTok (sau audit), YouTube/Threads/X; LightGBM khi ≥300 bài | |
+
+## 14. Câu hỏi mở
+
+1. Sản phẩm KimQ cụ thể: tên, giá, link bán, khách hàng mục tiêu?
+2. Nguồn dữ liệu đơn hàng để đo lead/đơn (website, Shopee, inbox…)?
+3. Đã có Page/IG cho acc B (founder) chưa?
+4. Proxy/model LLM sẽ dùng (endpoint tương thích OpenAI nào)?
