@@ -71,11 +71,12 @@ Ràng buộc: API Meta **không đăng được lên Facebook cá nhân** → ac
 
 | Vai trò | Model mặc định (CLIProxyAPI) |
 |---|---|
-| Writer, Strategist, Community | `claude-sonnet-5-5` → `gpt-6.1-sol` → `gemini-3.8-flash-high` |
-| Editor/QC, claim check | `gemini-3.8-flash-high` → `gpt-6.1-sol` → `gpt-6-sol` |
-| Researcher, Optimizer (phân tích) | `claude-opus-5` → `gpt-6-astra` |
+| Writer, Strategist, Community | `claude-sonnet-5-5` → `claude-opus-5-5` → `claude-sonnet-4-6` |
+| Editor/QC, claim check | `gemini-3.8-flash-high` → `gemini-4-argon-high` → `gemini-3.5-flash-lite` |
+| Researcher, Optimizer (phân tích) | `claude-opus-5` → `claude-opus-5-5` → `gemini-4-argon-high` |
+| Phân loại nhanh (triage comment, tag) | `claude-haiku-5-5` → `gemini-3.5-flash-lite` |
 
-Mỗi vai trò có danh sách dự phòng: model đầu bị 429/cooldown thì gọi model kế tiếp; hết danh sách thì bỏ lượt và báo Telegram. Kiểm tra ngày 2026-11-12: proxy không có endpoint embeddings, model ảnh `gpt-image-*` đang cooldown.
+Mỗi vai trò có danh sách dự phòng: model đầu bị 429/cooldown thì gọi model kế tiếp; hết danh sách thì bỏ lượt và báo Telegram. Kiểm tra ngày 2026-11-12: proxy không có endpoint embeddings, toàn bộ model GPT (`gpt-6.1-sol`, `gpt-6-sol`, `gpt-6-astra`, `gpt-6.1-terra`, `gpt-6-luna`, `gpt-5.6-sol`) và model ảnh `gpt-image-*` đang 429 cooldown nên bị loại khỏi danh sách. Writer chỉ dùng họ Claude, QC chỉ dùng họ Gemini để luôn khác họ; nếu cả 3 model Gemini cùng lỗi thì QC giữ bài lại, không đăng. Producer không phụ thuộc model ảnh (card dựng từ ảnh thật trong `assets/showcase/`).
 
 Model nằm trong `config/models.yaml` để đổi không cần sửa code.
 
