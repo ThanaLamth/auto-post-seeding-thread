@@ -2,10 +2,11 @@ import logging
 import os
 
 import requests
+from pathlib import Path
 
 from kimq.config import ROOT
 
-LOG_PATH = ROOT / "logs" / "kimq.log"
+LOG_PATH = Path(os.environ.get("KIMQ_LOG", ROOT / "logs" / "kimq.log"))
 
 
 def logger() -> logging.Logger:
