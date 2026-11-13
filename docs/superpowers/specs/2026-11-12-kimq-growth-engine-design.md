@@ -22,16 +22,16 @@ Hành động mục tiêu của mọi bài: click vào studio.kimq.tech và th�
 
 ### Trong phạm vi
 - Mỗi nền tảng 2 tài khoản **công khai danh tính KimQ**: (A) trang/acc thương hiệu KimQ, (B) acc founder/nhân viên ghi rõ "làm tại KimQ" trong bio.
-- **Mô hình đăng giai đoạn đầu:** chỉ **Page KimQ trên Facebook (acc chính)** đăng bài, 1 bài/ngày cho toàn hệ thống. Các acc còn lại không đăng bài, chỉ làm seeding minh bạch (L6) dưới danh tính thật của mình. Riêng 2 acc Instagram: API không cho comment lên bài Facebook hay bài của acc IG khác, nên giai đoạn này để chờ, không có tác vụ tự động.
+- **Mô hình đăng giai đoạn đầu (Threads trước):** chỉ **acc Threads KimQ (acc chính)** đăng bài, 1 bài/ngày cho toàn hệ thống. Các acc Threads khác trong hệ sinh thái không đăng bài, chỉ reply seeding (L6) dưới danh tính công khai của mình (bio ghi rõ liên quan KimQ hoặc brand của chủ dự án). Facebook/Instagram để giai đoạn 2.
 - Đăng bài, comment ghim CTA, trả lời comment trên chính bài của KimQ.
 - Research bài viral/đối thủ từ dữ liệu công khai, trong giới hạn ToS/rate limit.
 - Học từ số liệu (bandit), tự cập nhật playbook/prompt có version và rollback.
 - **Seeding minh bạch (L6):** tạo tín hiệu sớm và social proof bằng acc công khai danh tính KimQ, khách hàng thật và nhân viên thật. Giai đoạn này chạy thuần organic (cày chay).
 
 ### Ngoài phạm vi (không làm)
-- Seeding: acc giả danh khách hàng, comment/tương tác chéo giữa các acc để tạo độ phổ biến giả.
-- Tự động comment vào bài/thread/group của người khác.
-- Đăng bài qua trình duyệt antidetect (GenLogin/Agents Local). Chỉ dùng API chính thức.
+- Seeding: acc giả danh khách hàng, acc lập ra chỉ để seeding (không có danh tính thật), comment khen chung chung để tạo độ phổ biến giả. Seeding chéo giữa các acc thật trong hệ sinh thái (L6 S2) được phép.
+- Tự động comment vào bài/thread/group của người ngoài hệ sinh thái.
+- Đăng bài hoặc seeding qua trình duyệt antidetect (GenLogin/Agents Local) hay profile cá nhân điều khiển bằng trình duyệt. Chỉ dùng API chính thức.
 - Chạy quảng cáo trả phí, thay đổi ngân sách.
 
 ### Để giai đoạn sau (có người duyệt)
@@ -41,12 +41,15 @@ Hành động mục tiêu của mọi bài: click vào studio.kimq.tech và th�
 
 ## 3. Nền tảng & tài khoản
 
-| Giai đoạn | Nền tảng | Acc A (brand) | Acc B (founder) | API |
+| Giai đoạn | Nền tảng | Acc chính (đăng bài) | Acc seeder | API |
 |---|---|---|---|---|
-| 1 | Facebook | Page KimQ | Page thứ 2 (founder/chuyên gia) | Meta Graph API |
-| 1 | Instagram | IG Business KimQ | IG Creator founder | Instagram Graph API |
-| 2 | TikTok | KimQ | founder | TikTok Content Posting API (cần audit, nộp sớm) |
-| 3 | YouTube Shorts, Threads, X | | | YouTube Data API, Threads API, X API |
+| 1 | Threads | Threads KimQ | Các acc Threads trong hệ sinh thái | Threads API (`graph.threads.net`) |
+| 2 | Facebook | Page KimQ | Page founder + Fanpage hệ sinh thái | Meta Graph API |
+| 2 | Instagram | IG Business KimQ | (API không cho comment chéo) | Instagram Graph API |
+| 3 | TikTok | KimQ | founder | TikTok Content Posting API (cần audit, nộp sớm) |
+| 4 | YouTube Shorts, X | | | YouTube Data API, X API |
+
+Threads API: tối đa 250 bài và 1.000 reply mỗi acc trong 24 giờ; bài/reply tạo qua 2 bước (tạo container → chờ ~30s → `threads_publish`); có `link_attachment` cho link, có keyword search cho research, có insights (views, likes, replies, reposts, quotes, shares); **không có API nhắn tin riêng**. Quyền cần: `threads_basic`, `threads_content_publish`, `threads_manage_replies`, `threads_read_replies`, `threads_manage_insights`, `threads_keyword_search`. Token dài hạn 60 ngày, hệ thống tự refresh trước hạn 7 ngày.
 
 Ràng buộc: API Meta **không đăng được lên Facebook cá nhân** → acc B trên Facebook phải là Page. TikTok khi chưa audit chỉ đăng chế độ riêng tư.
 
@@ -117,7 +120,7 @@ Mục 1–6 do người viết, hệ thống **không được tự sửa**. M�
 ### L1 — Niche-outlier (Researcher)
 - **Cadence:** hằng tuần. **Acts when:** bài trong ngách ≥10× median view của tác giả, hoặc ≥100K view.
 - **Body:** thu thập → tính tỉ lệ so với median tác giả → LLM phân tích hook/format/chủ đề/thời điểm → đề xuất arm mới.
-- **Không dùng trình duyệt tự động:** mọi hành động seeding đi qua Graph API chính thức; không dùng profile cá nhân, GenLogin hay Agents Local.
+- **Không dùng trình duyệt tự động:** mọi hành động seeding đi qua Threads API / Graph API chính thức; không dùng GenLogin hay Agents Local.
 - **Phân vai seeding:** S1 và S4 do Page KimQ (acc chính) làm; S2 do nhóm acc hệ sinh thái (`mode = seeder`), mỗi bài chọn ngẫu nhiên 1–3 acc, mỗi acc chỉ comment khi có ý mới, không comment lại bài cũ và không trả lời qua lại giữa các acc seeder; S3 dựa trên review thật đã đồng ý; S5 do nhân viên thật share. Không acc nào đóng vai khách hàng.
 - **Self-check:** chỉ lấy cấu trúc, không chép lời/hình/footage.
 - **State:** `outliers.source_url` unique; mỗi outlier chuyển thành tối đa 1 arm.
@@ -162,10 +165,10 @@ Mục tiêu: bài mới có tín hiệu tương tác sớm, có social proof và
 
 | Bước | Mức tự động | Trigger | Hành động |
 |---|---|---|---|
-| S1 Comment ghim CTA | 100% | Ngay sau khi đăng | Acc đăng bài tự comment đầu tiên: link UTM về studio.kimq.tech + gợi ý mẫu để thử. Graph API không hỗ trợ ghim comment, nên đây là comment đầu tiên của bài |
-| S2 Seeding chéo hệ sinh thái | 80% (20% holdout) | 10–90 phút sau khi đăng, rải ngẫu nhiên | Các Fanpage trong nhóm `seeder` (Page founder + các Page khác thuộc hệ sinh thái của chủ dự án; không dùng profile cá nhân) comment dưới danh tính Page của mình: mẹo dùng, ví dụ prompt, câu hỏi gợi mở, liên hệ với sản phẩm của chính acc đó. Facebook Page dùng Graph API (`pages_manage_engagement`). Instagram API không cho comment lên bài của acc khác nên acc IG chưa tham gia. Lỗi quyền → loại acc khỏi nhóm và báo |
+| S1 Link CTA | 100% | Ngay sau khi đăng | Threads: acc chính tự reply đầu tiên dưới bài với link UTM về studio.kimq.tech + gợi ý mẫu để thử. Bandit thử thêm arm "link nằm ngay trong bài (`link_attachment`)" để so với link ở reply. Facebook (giai đoạn 2): comment đầu tiên của Page |
+| S2 Seeding chéo hệ sinh thái | 80% (20% holdout) | 10–90 phút sau khi đăng, rải ngẫu nhiên | Các acc trong nhóm `seeder` reply dưới danh tính công khai của mình: mẹo dùng, ví dụ prompt, câu hỏi gợi mở, liên hệ với sản phẩm của chính acc đó. Threads: `POST /me/threads` với `reply_to_id` = id bài gốc rồi `threads_publish`. Facebook (giai đoạn 2): Fanpage dùng Graph API (`pages_manage_engagement`). Instagram không tham gia. Lỗi quyền → loại acc khỏi nhóm và báo |
 | S3 Social proof thật | 100% | Hằng ngày | Lấy review/feedback của người đã mua thật và đã đồng ý, tạo brief "khách nói gì" cho Strategist; dùng trích dẫn thật khi trả lời comment hỏi chất lượng |
-| S4 Kích hoạt người tương tác | 100% | Có comment hỏi mua/quan tâm | Facebook: gửi private reply (1 tin cho mỗi comment, theo giới hạn của Meta) kèm link dùng thử (UTM). Instagram để giai đoạn sau |
+| S4 Kích hoạt người tương tác | 100% | Có reply hỏi giá/cách dùng | Threads: không có API nhắn riêng → acc chính reply công khai kèm link dùng thử (UTM). Facebook (giai đoạn 2): private reply (1 tin/comment) |
 | S5 Nhân viên chia sẻ | Bán tự động | Bài thắng theo bandit | Gửi gợi ý nội dung qua Telegram cho nhân viên KimQ share bằng acc thật |
 
 - **Self-check:** comment S2 phải có nội dung mới so với caption, không khen chung chung, không giả vai khách hàng; review S3 phải có `consent = true`.
@@ -261,11 +264,11 @@ PII: không lưu tên/nội dung người comment dạng thô trong log; dùng i
 
 | Tuần | Việc | Tiêu chí xong |
 |---|---|---|
-| 1 | Brand Brain v1, schema DB, đăng ký Meta app + nộp audit TikTok, Telegram bot + kill switch, QC gate | QC chạy được trên draft mẫu |
-| 2 | L2 + L3 tự động: Page KimQ FB đăng 1 bài/ngày, nhóm Page hệ sinh thái seeding (S1–S2) | Đăng đều 7 ngày không lỗi, reply tự động |
+| 1 | Brand Brain v1, schema DB, đăng ký Meta app (use case Threads) + nộp audit TikTok, Telegram bot + kill switch, QC gate | QC chạy được trên draft mẫu |
+| 2 | L2 + L3 tự động: acc Threads KimQ đăng 1 bài/ngày, nhóm acc Threads hệ sinh thái seeding (S1–S2) | Đăng đều 7 ngày không lỗi, reply tự động |
 | 3 | Analyst + reward + L4 bandit; L6 bước S1–S4 | Bandit cập nhật hằng ngày, seeding tự chạy sau mỗi bài |
 | 4 | L1 research + L5 learnings + rollback | Learnings v2 được ghi tự động |
-| 5+ | L6 bước S5 (nhân viên share); TikTok (sau audit), YouTube/Threads/X; LightGBM khi ≥300 bài | |
+| 5+ | L6 bước S5 (nhân viên share); Facebook Page + Fanpage seeding, Instagram; TikTok (sau audit), YouTube/X; LightGBM khi ≥300 bài | |
 
 ## 14. Quyết định đã chốt
 
@@ -274,9 +277,9 @@ PII: không lưu tên/nội dung người comment dạng thô trong log; dùng i
 | Sản phẩm | KimQ Studio — https://studio.kimq.tech/ |
 | Đo kết quả | Click/phiên truy cập về web qua UTM + GA4 |
 | Acc B (founder) | Đã có Facebook Page và Instagram |
-| Nhóm seeder hệ sinh thái | Chỉ Fanpage. Không cần chung Business Manager; mỗi admin Page đăng nhập Meta app 1 lần để cấp `pages_manage_engagement` + `pages_read_engagement`, hệ thống lưu Page token dài hạn. Admin phải có vai trò trong app (app chưa qua App Review chỉ dùng được với người có vai trò). Ngày đầu chạy thử 1 comment/Page; Page nào API báo lỗi quyền thì loại khỏi nhóm |
+| Nhóm seeder hệ sinh thái | Giai đoạn 1: các acc Threads thật trong hệ sinh thái, bio công khai danh tính. Mỗi acc đăng nhập Meta app 1 lần (acc phải được thêm làm Threads Tester khi app chưa qua App Review). Ngày đầu chạy thử 1 reply/acc; acc nào API báo lỗi quyền thì loại khỏi nhóm. Giai đoạn 2: Fanpage (không cần chung Business Manager) |
 | LLM | CLIProxyAPI theo config Codex trên máy |
 | Review khách | Đã có danh sách khách đồng ý, dùng cho L6 S3 |
 | Ngân sách | Giai đoạn này thuần organic, chưa KOC, chưa boost |
 
-Việc cần chuẩn bị trước khi code: quyền đọc GA4 Data API (service account), Meta app + token cho 2 Page và 2 IG, Telegram bot token.
+Việc cần chuẩn bị trước khi code: quyền đọc GA4 Data API (service account), Meta app có use case Threads + danh sách acc Threads (acc chính + seeder) được thêm làm Threads Tester, Telegram bot token.
