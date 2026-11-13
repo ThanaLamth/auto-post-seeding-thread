@@ -22,6 +22,7 @@ Hành động mục tiêu của mọi bài: click vào studio.kimq.tech và th�
 
 ### Trong phạm vi
 - Mỗi nền tảng 2 tài khoản **công khai danh tính KimQ**: (A) trang/acc thương hiệu KimQ, (B) acc founder/nhân viên ghi rõ "làm tại KimQ" trong bio.
+- **Mô hình đăng giai đoạn đầu:** chỉ **Page KimQ trên Facebook (acc chính)** đăng bài, 1 bài/ngày cho toàn hệ thống. Các acc còn lại không đăng bài, chỉ làm seeding minh bạch (L6) dưới danh tính thật của mình. Riêng 2 acc Instagram: API không cho comment lên bài Facebook hay bài của acc IG khác, nên giai đoạn này để chờ, không có tác vụ tự động.
 - Đăng bài, comment ghim CTA, trả lời comment trên chính bài của KimQ.
 - Research bài viral/đối thủ từ dữ liệu công khai, trong giới hạn ToS/rate limit.
 - Học từ số liệu (bandit), tự cập nhật playbook/prompt có version và rollback.
@@ -116,6 +117,7 @@ Mục 1–6 do người viết, hệ thống **không được tự sửa**. M�
 ### L1 — Niche-outlier (Researcher)
 - **Cadence:** hằng tuần. **Acts when:** bài trong ngách ≥10× median view của tác giả, hoặc ≥100K view.
 - **Body:** thu thập → tính tỉ lệ so với median tác giả → LLM phân tích hook/format/chủ đề/thời điểm → đề xuất arm mới.
+- **Phân vai seeding:** S1 và S4 do Page KimQ (acc chính) làm; S2 do Page founder làm dưới danh tính founder KimQ, tối đa 1 comment/bài; S3 dựa trên review thật đã đồng ý; S5 do nhân viên thật share. Không acc nào đóng vai khách hàng.
 - **Self-check:** chỉ lấy cấu trúc, không chép lời/hình/footage.
 - **State:** `outliers.source_url` unique; mỗi outlier chuyển thành tối đa 1 arm.
 - **Stop:** không có outlier đạt ngưỡng → bỏ qua; nguồn lỗi/bị chặn → dừng nguồn đó, báo.
@@ -186,6 +188,7 @@ win  = reward > 0   (tốt hơn mức thường của acc)
 
 ### 8.2 Bandit
 - **Arm** = tổ hợp {format, kiểu hook, chủ đề}. Giờ đăng là bandit riêng (khung giờ × nền tảng).
+- **Lưu ý dữ liệu:** 1 bài/ngày nghĩa là khoảng 30 bài/tháng, nên giữ tối đa 6 arm active cùng lúc và mỗi arm cần ≥3 bài trước khi so; LightGBM (≥300 bài) để sau.
 - **Thompson Sampling** Beta-Bernoulli trên `win`; prior Beta(1,1); decay 0.97/ngày để thích nghi xu hướng.
 - **Phân bổ:** 80% bài theo bandit, 20% thử arm `candidate` từ L1.
 - **Vòng đời arm:** candidate → active (sau 3 bài) → retired (P(win) < 0.2 sau ≥8 bài).
@@ -210,7 +213,7 @@ Thứ tự, fail ở bước nào dừng ở đó:
 
 | Luật | Ngưỡng mặc định | Gắn với | Hành động |
 |---|---|---|---|
-| Giới hạn bài/ngày | Giai đoạn đầu: cố định 1 bài/acc/ngày, tắt tự tăng (`auto_scale: false`). Chỉ người duyệt mới bật lại, khi đó tăng tối đa 3 nếu ≥60% bài 7 ngày vượt ngưỡng view; cách nhau ≥3h | Scheduler | Không xếp lịch vượt mức |
+| Giới hạn bài/ngày | Giai đoạn đầu: toàn hệ thống 1 bài/ngày, chỉ acc `main` (Page KimQ FB) được đăng; acc `seeder` có `posts_per_day = 0`. Tắt tự tăng (`auto_scale: false`), chỉ người duyệt mới bật lại | Scheduler | Không xếp lịch vượt mức; bài xếp cho acc `seeder` bị từ chối |
 | Giới hạn reply | ≤30 reply/acc/giờ | Community | Tạm dừng 1h |
 | Tự rollback | reward TB 7 ngày giảm >20% so với 7 ngày trước, hoặc comment tiêu cực >15% | Optimizer | Quay về Learnings/prompt version trước, báo |
 | Tự dừng acc | Cảnh báo/gỡ bài từ nền tảng, reach giảm >70%, hoặc lỗi API 5 lần liên tiếp | Scheduler, Community | Pause acc 48h, báo Telegram |
@@ -224,7 +227,7 @@ Ngưỡng nằm trong `config/guardrails.yaml`, không agent nào được tự 
 
 | Bảng | Cột chính |
 |---|---|
-| `accounts` | id, platform, role(brand/founder), handle, status(active/paused), paused_until, posts_per_day |
+| `accounts` | id, platform, role(brand/founder), mode(main/seeder/idle), handle, status(active/paused), paused_until, posts_per_day |
 | `outliers` | id, platform, source_url (unique), author_median, views, ratio, analysis jsonb, created_at |
 | `arms` | id, format, hook_type, topic, status(candidate/active/retired), source_outlier_id |
 | `arm_stats` | arm_id, account_id, alpha, beta, n, updated_at |
@@ -258,7 +261,7 @@ PII: không lưu tên/nội dung người comment dạng thô trong log; dùng i
 | Tuần | Việc | Tiêu chí xong |
 |---|---|---|
 | 1 | Brand Brain v1, schema DB, đăng ký Meta app + nộp audit TikTok, Telegram bot + kill switch, QC gate | QC chạy được trên draft mẫu |
-| 2 | L2 + L3 tự động trên FB + IG (4 acc) | Đăng đều 7 ngày không lỗi, reply tự động |
+| 2 | L2 + L3 tự động: Page KimQ FB đăng 1 bài/ngày, Page founder seeding (S1–S2) | Đăng đều 7 ngày không lỗi, reply tự động |
 | 3 | Analyst + reward + L4 bandit; L6 bước S1–S4 | Bandit cập nhật hằng ngày, seeding tự chạy sau mỗi bài |
 | 4 | L1 research + L5 learnings + rollback | Learnings v2 được ghi tự động |
 | 5+ | L6 bước S5 (nhân viên share); TikTok (sau audit), YouTube/Threads/X; LightGBM khi ≥300 bài | |
