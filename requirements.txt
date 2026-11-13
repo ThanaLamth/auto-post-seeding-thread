@@ -1,3 +1,7 @@
 requests
 playwright
 pytest
+openai
+PyYAML
+pillow
+json-repair

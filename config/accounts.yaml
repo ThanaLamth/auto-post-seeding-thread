@@ -1,0 +1,12 @@
+accounts:
+  - handle: kimqtech
+    role: main
+    platform: threads
+    genlogin_profile: 25889661
+    posts_per_day: 1
+  - handle: mewfukdoing
+    role: seeder
+    platform: threads
+    genlogin_profile: 26586504
+    posts_per_day: 0
+    persona: "Acc cá nhân trong hệ sinh thái KimQ, quan tâm ảnh và video AI, nói chuyện thoải mái kiểu Gen Z."

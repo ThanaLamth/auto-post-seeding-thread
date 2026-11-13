@@ -1,0 +1,44 @@
+posts_per_day_total: 1
+auto_scale: false
+max_post_chars: 500
+max_hashtags: 1
+max_emojis: 6
+dup_jaccard_max: 0.6
+dup_window_days: 90
+qc_min_score: 7
+max_rewrites: 2
+replies_per_account_per_hour: 30
+community_max_replies_per_run: 8
+community_post_age_days: 7
+community_min_confidence: 0.7
+consecutive_errors_pause: 5
+pause_hours: 48
+allowed_link_domains: [studio.kimq.tech]
+banned_phrases:
+  - số 1
+  - số một
+  - tốt nhất
+  - rẻ nhất
+  - đỉnh nhất
+  - 100%
+  - cam kết
+  - đảm bảo
+  - bảo đảm
+  - không giới hạn
+  - miễn phí trọn đời
+  - vĩnh viễn
+  - duy nhất
+  - inbox
+  - ib
+  - mua ngay
+seeding:
+  holdout: 0.2
+  min_seeders: 1
+  max_seeders: 3
+  delay_minutes: [10, 90]
+  min_gap_minutes: 10
+  per_account_per_day: 3
+  max_share_14d: 0.7
+  reply_jaccard_max: 0.5
+  max_chars: 280
+  expire_hours: 6

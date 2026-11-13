@@ -1,0 +1,71 @@
+import argparse
+import json
+import sys
+
+from kimq.config import load_env
+from kimq.db import connect
+
+
+def main(argv=None):
+    from kimq.notify import logger
+
+    try:
+        _main(argv)
+    except SystemExit:
+        raise
+    except Exception:
+        logger().exception("job failed: %s", argv or sys.argv[1:])
+        raise
+
+
+def _main(argv=None):
+    if sys.stdout:
+        sys.stdout.reconfigure(encoding="utf-8")
+    load_env()
+    parser = argparse.ArgumentParser(prog="kimq")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    daily = sub.add_parser("daily", help="tạo + QC + đăng 1 bài của acc chính")
+    daily.add_argument("--live", action="store_true")
+    seed = sub.add_parser("seed", help="chạy các lượt seeding đến hạn")
+    seed.add_argument("--dry", action="store_true")
+    community = sub.add_parser("community", help="đọc và trả lời comment")
+    community.add_argument("--dry", action="store_true")
+    sub.add_parser("sync-templates")
+    sub.add_parser("stop")
+    sub.add_parser("start")
+    sub.add_parser("status")
+    sub.add_parser("telegram")
+    args = parser.parse_args(argv)
+    conn = connect()
+
+    if args.cmd == "daily":
+        from kimq.content import run_daily
+        result = run_daily(conn, live=args.live)
+    elif args.cmd == "seed":
+        from kimq.seeder import run_due
+        result = run_due(conn, live=not args.dry)
+    elif args.cmd == "community":
+        from kimq.community import run
+        result = run(conn, live=not args.dry)
+    elif args.cmd == "sync-templates":
+        from kimq.catalog import sync
+        result = {"templates": sync(conn)}
+    elif args.cmd in ("stop", "start"):
+        from kimq.guards import set_kill_switch
+        set_kill_switch(conn, args.cmd == "stop", "cli")
+        result = {"kill_switch": args.cmd == "stop"}
+    elif args.cmd == "telegram":
+        from kimq.notify import poll_commands
+        result = {"handled": poll_commands(conn)}
+    else:
+        from kimq.report import status_text
+        print(status_text(conn))
+        return
+    from kimq.notify import logger
+    logger().info("%s -> %s", args.cmd, json.dumps(result, ensure_ascii=False)[:1000])
+    if sys.stdout:
+        print(json.dumps(result, ensure_ascii=False, indent=1))
+
+
+if __name__ == "__main__":
+    main()

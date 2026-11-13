@@ -5,3 +5,6 @@ __pycache__/
 *.png
 .tmp/
 .pytest_cache/
+data/
+logs/
+media/

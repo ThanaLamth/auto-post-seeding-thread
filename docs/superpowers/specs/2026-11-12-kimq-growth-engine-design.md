@@ -292,3 +292,15 @@ Việc cần chuẩn bị trước khi code: quyền đọc GA4 Data API (servic
 - Default is dry-run; `--live` is required to actually post. Hard cap 1 post/day stays enforced by the Scheduler before calling `publish`.
 - Analyst reads views/replies from the web profile and Insights page (scrape), clicks from GA4 UTM.
 - Risk: UI selectors can change and browser automation is outside Meta's API terms. Mitigation: selector smoke test daily (dry-run), stop the account on any checkpoint/warning, human-like delays. `kimq/threads_auth.py` remains as the path to switch back to the official API if a Meta app becomes available.
+
+
+## Update 2026-11-13: Content Publisher team implemented
+
+- Storage: SQLite `data/kimq.db` instead of Postgres for phase 1 (1 post/day, single machine, no DB credentials needed). Schema mirrors section 11 subset; can move to Postgres later.
+- Content source: templates from studio.kimq.tech sitemap (~3,000 `/mau/...` pages, JSON-LD gives title, description, prompt, image). Each post showcases one unused image template; first reply links to that template page with UTM (utm_content = post_key).
+- Pipeline `python -m kimq daily --live`: guards (kill switch, cap 1/day, account paused) → pick template (avoid last 3 categories) → Writer (Claude, 3 variants, XML tags) → hard QC + dup check → LLM QC (Gemini, claims + score ≥7) → rewrite up to 2× → Producer card 1080×1350 → publish via GenLogin → S1 reply with link → schedule S2.
+- Seeder `python -m kimq seed` every 10 min: runs due S2 actions with all section-10 limits; replies are tips/variations/questions from the seeder's real persona, never fake customer experience.
+- Community `python -m kimq community` every 30 min: reads replies on posts ≤7 days, skips ecosystem accounts, triage (Haiku) → reply (Claude) with FAQ/claims; complaints and spam are reported (hiding is manual for now).
+- Kill switch: `python -m kimq stop|start`, or Telegram /stop /start /status once TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID are set.
+- Scheduling: `scripts/register_tasks.ps1` (Task Scheduler folder \KimQ\): daily-post 19:30, seed 10 min, community 30 min, telegram 2 min.
+- Not yet (MKT team next): Researcher L1, Analyst/GA4 + Insights, bandit Optimizer, Learnings, Reporter.
