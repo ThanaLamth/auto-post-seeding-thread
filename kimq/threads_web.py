@@ -27,7 +27,18 @@ def parse_post_url(url: str):
 
 
 def _page(ctx):
-    return ctx.pages[0] if ctx.pages else ctx.new_page()
+    return ctx.new_page()
+
+
+def _goto(page, url, attempts=3):
+    for attempt in range(attempts):
+        try:
+            page.goto(url, wait_until="load", timeout=60000)
+            return
+        except Exception:
+            if attempt == attempts - 1:
+                raise
+            time.sleep(5)
 
 
 def _type(page, locator, text):
@@ -48,7 +59,7 @@ def _discard(page):
 
 
 def _latest_post_url(page, username: str) -> str | None:
-    page.goto(f"{HOME}@{username}", wait_until="domcontentloaded")
+    _goto(page, f"{HOME}@{username}")
     time.sleep(5)
     for href in page.locator(f'a[href*="/@{username}/post/"]').evaluate_all("els=>els.map(e=>e.href)"):
         try:
@@ -66,7 +77,8 @@ def publish(profile_id: int, username: str, text: str, image: str | None = None,
         raise FileNotFoundError(image)
     with browser_for(profile_id) as ctx:
         page = _page(ctx)
-        page.goto(HOME, wait_until="domcontentloaded")
+        _goto(page, HOME)
+        time.sleep(4)
         page.get_by_role("button", name=COMPOSE_LABEL).click(timeout=20000)
         dialog = page.get_by_role("dialog").first
         _type(page, dialog.get_by_role("textbox").first, text)
@@ -90,9 +102,10 @@ def reply(profile_id: int, post_url: str, text: str, dry_run: bool = True,
     text = validate_text(text)
     with browser_for(profile_id) as ctx:
         page = _page(ctx)
-        page.goto(post_url, wait_until="domcontentloaded")
+        _goto(page, post_url)
         time.sleep(5)
         page.get_by_role("button", name="Reply").first.click(timeout=20000)
+        time.sleep(2)
         dialog = page.get_by_role("dialog").first
         _type(page, dialog.get_by_role("textbox").first, text)
         if screenshot:
