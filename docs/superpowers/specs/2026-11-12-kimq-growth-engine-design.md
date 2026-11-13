@@ -117,7 +117,7 @@ Mục 1–6 do người viết, hệ thống **không được tự sửa**. M�
 ### L1 — Niche-outlier (Researcher)
 - **Cadence:** hằng tuần. **Acts when:** bài trong ngách ≥10× median view của tác giả, hoặc ≥100K view.
 - **Body:** thu thập → tính tỉ lệ so với median tác giả → LLM phân tích hook/format/chủ đề/thời điểm → đề xuất arm mới.
-- **Phân vai seeding:** S1 và S4 do Page KimQ (acc chính) làm; S2 do Page founder làm dưới danh tính founder KimQ, tối đa 1 comment/bài; S3 dựa trên review thật đã đồng ý; S5 do nhân viên thật share. Không acc nào đóng vai khách hàng.
+- **Phân vai seeding:** S1 và S4 do Page KimQ (acc chính) làm; S2 do nhóm acc hệ sinh thái (`mode = seeder`), mỗi bài chọn ngẫu nhiên 1–3 acc, mỗi acc chỉ comment khi có ý mới, không comment lại bài cũ và không trả lời qua lại giữa các acc seeder; S3 dựa trên review thật đã đồng ý; S5 do nhân viên thật share. Không acc nào đóng vai khách hàng.
 - **Self-check:** chỉ lấy cấu trúc, không chép lời/hình/footage.
 - **State:** `outliers.source_url` unique; mỗi outlier chuyển thành tối đa 1 arm.
 - **Stop:** không có outlier đạt ngưỡng → bỏ qua; nguồn lỗi/bị chặn → dừng nguồn đó, báo.
@@ -162,7 +162,7 @@ Mục tiêu: bài mới có tín hiệu tương tác sớm, có social proof và
 | Bước | Mức tự động | Trigger | Hành động |
 |---|---|---|---|
 | S1 Comment ghim CTA | 100% | Ngay sau khi đăng | Acc đăng bài tự comment đầu tiên: link UTM về studio.kimq.tech + gợi ý mẫu để thử. Graph API không hỗ trợ ghim comment, nên đây là comment đầu tiên của bài |
-| S2 Tương tác chéo A↔B | 100% | 10–30 phút sau khi đăng (ngẫu nhiên) | Facebook: Page còn lại comment một ý bổ sung thật (mẹo dùng, hậu trường, câu hỏi gợi mở) theo Brand Brain. Graph API không cho Page like/share bài của Page khác; Instagram API không cho comment lên bài của acc khác, nên S2 chỉ chạy trên Facebook. Lỗi quyền → tắt S2 cho cặp acc đó và báo |
+| S2 Seeding chéo hệ sinh thái | 80% (20% holdout) | 10–90 phút sau khi đăng, rải ngẫu nhiên | Các acc trong nhóm `seeder` (Page founder + Page/acc khác thuộc hệ sinh thái của chủ dự án) comment dưới danh tính thật của mình: mẹo dùng, ví dụ prompt, câu hỏi gợi mở, liên hệ với sản phẩm của chính acc đó. Facebook Page dùng Graph API (`pages_manage_engagement`). Instagram API không cho comment lên bài của acc khác nên acc IG chưa tham gia. Lỗi quyền → loại acc khỏi nhóm và báo |
 | S3 Social proof thật | 100% | Hằng ngày | Lấy review/feedback của người đã mua thật và đã đồng ý, tạo brief "khách nói gì" cho Strategist; dùng trích dẫn thật khi trả lời comment hỏi chất lượng |
 | S4 Kích hoạt người tương tác | 100% | Có comment hỏi mua/quan tâm | Facebook: gửi private reply (1 tin cho mỗi comment, theo giới hạn của Meta) kèm link dùng thử (UTM). Instagram để giai đoạn sau |
 | S5 Nhân viên chia sẻ | Bán tự động | Bài thắng theo bandit | Gửi gợi ý nội dung qua Telegram cho nhân viên KimQ share bằng acc thật |
@@ -217,7 +217,7 @@ Thứ tự, fail ở bước nào dừng ở đó:
 | Giới hạn reply | ≤30 reply/acc/giờ | Community | Tạm dừng 1h |
 | Tự rollback | reward TB 7 ngày giảm >20% so với 7 ngày trước, hoặc comment tiêu cực >15% | Optimizer | Quay về Learnings/prompt version trước, báo |
 | Tự dừng acc | Cảnh báo/gỡ bài từ nền tảng, reach giảm >70%, hoặc lỗi API 5 lần liên tiếp | Scheduler, Community | Pause acc 48h, báo Telegram |
-| Tương tác chéo | ≤1 comment chéo/bài; ≤2 bài/acc/ngày được tương tác chéo | Seeder | Bỏ qua S2 |
+| Seeding chéo | ≤3 acc seeder/bài; mỗi acc ≤1 comment/bài và ≤3 comment/ngày; cách nhau ≥10 phút; không acc seeder nào xuất hiện ở >70% số bài trong 14 ngày; comment của các acc seeder trên cùng một bài phải có Jaccard 3-gram <0.5 | Seeder | Bỏ qua acc vi phạm; nếu Page chính bị giảm reach >40% so với 14 ngày trước hoặc có cảnh báo từ Meta → tạm dừng S2 toàn bộ 7 ngày và báo |
 | Inbox | Chỉ gửi trong khung 24h sau khi người dùng tương tác; ≤1 tin/người/7 ngày | Seeder | Bỏ qua S4 |
 | Kill switch | Lệnh `/stop` Telegram hoặc `system_state.kill_switch = true` | Tất cả | Mọi job kiểm tra trước khi chạy, dừng ngay |
 
@@ -261,7 +261,7 @@ PII: không lưu tên/nội dung người comment dạng thô trong log; dùng i
 | Tuần | Việc | Tiêu chí xong |
 |---|---|---|
 | 1 | Brand Brain v1, schema DB, đăng ký Meta app + nộp audit TikTok, Telegram bot + kill switch, QC gate | QC chạy được trên draft mẫu |
-| 2 | L2 + L3 tự động: Page KimQ FB đăng 1 bài/ngày, Page founder seeding (S1–S2) | Đăng đều 7 ngày không lỗi, reply tự động |
+| 2 | L2 + L3 tự động: Page KimQ FB đăng 1 bài/ngày, nhóm Page hệ sinh thái seeding (S1–S2) | Đăng đều 7 ngày không lỗi, reply tự động |
 | 3 | Analyst + reward + L4 bandit; L6 bước S1–S4 | Bandit cập nhật hằng ngày, seeding tự chạy sau mỗi bài |
 | 4 | L1 research + L5 learnings + rollback | Learnings v2 được ghi tự động |
 | 5+ | L6 bước S5 (nhân viên share); TikTok (sau audit), YouTube/Threads/X; LightGBM khi ≥300 bài | |
@@ -273,6 +273,7 @@ PII: không lưu tên/nội dung người comment dạng thô trong log; dùng i
 | Sản phẩm | KimQ Studio — https://studio.kimq.tech/ |
 | Đo kết quả | Click/phiên truy cập về web qua UTM + GA4 |
 | Acc B (founder) | Đã có Facebook Page và Instagram |
+| Nhóm seeder hệ sinh thái | Cần danh sách Page/acc (tên, loại Page hay profile cá nhân, admin có cùng Business Manager không) |
 | LLM | CLIProxyAPI theo config Codex trên máy |
 | Review khách | Đã có danh sách khách đồng ý, dùng cho L6 S3 |
 | Ngân sách | Giai đoạn này thuần organic, chưa KOC, chưa boost |
