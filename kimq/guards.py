@@ -35,6 +35,14 @@ def pause_account(conn, handle: str, hours: float, reason: str) -> None:
 
 
 def record_error(conn, handle: str, rules: dict, reason: str) -> bool:
+    if reason.startswith("GENLOGIN_DOWN"):
+        from kimq.db import get_state, set_state
+        from kimq.notify import notify
+        last = get_state(conn, "genlogin_down_notified", "")
+        if last[:13] != now()[:13]:
+            set_state(conn, "genlogin_down_notified", now())
+            notify("[KimQ] GenLogin đang tắt và không tự mở được - job tạm bỏ qua, không tính lỗi cho acc.")
+        return False
     conn.execute("""INSERT INTO account_state(handle, consecutive_errors) VALUES(?,1)
                     ON CONFLICT(handle) DO UPDATE SET consecutive_errors=consecutive_errors+1""", (handle,))
     conn.commit()

@@ -1,7 +1,38 @@
 import os
+import subprocess
+import time
 from contextlib import contextmanager
+from pathlib import Path
 
 import requests
+
+EXE = Path(os.environ.get("GENLOGIN_EXE", Path.home() / "AppData/Local/Programs/GenLogin/GenLogin.exe"))
+
+
+class GenLoginDown(RuntimeError):
+    pass
+
+
+def is_up() -> bool:
+    try:
+        requests.get(f"{api_base()}?limit=1", timeout=5)
+        return True
+    except requests.ConnectionError:
+        return False
+
+
+def ensure_running(wait_seconds: int = 90) -> None:
+    if is_up():
+        return
+    if EXE.exists():
+        subprocess.Popen([str(EXE)], cwd=str(EXE.parent))
+        deadline = time.time() + wait_seconds
+        while time.time() < deadline:
+            time.sleep(3)
+            if is_up():
+                time.sleep(10)
+                return
+    raise GenLoginDown("GENLOGIN_DOWN: GenLogin không chạy và không tự mở được")
 
 
 def api_base() -> str:
@@ -9,6 +40,7 @@ def api_base() -> str:
 
 
 def start_profile(profile_id: int) -> str:
+    ensure_running()
     response = requests.put(f"{api_base()}/{profile_id}/start", timeout=180)
     response.raise_for_status()
     return response.json()["data"]["wsEndpoint"]
