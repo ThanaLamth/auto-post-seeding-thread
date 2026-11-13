@@ -217,12 +217,12 @@ Thứ tự, fail ở bước nào dừng ở đó:
 
 | Luật | Ngưỡng mặc định | Gắn với | Hành động |
 |---|---|---|---|
-| Giới hạn bài/ngày | Giai đoạn đầu: toàn hệ thống 1 bài/ngày, chỉ acc `main` (Page KimQ FB) được đăng; acc `seeder` có `posts_per_day = 0`. Tắt tự tăng (`auto_scale: false`), chỉ người duyệt mới bật lại | Scheduler | Không xếp lịch vượt mức; bài xếp cho acc `seeder` bị từ chối |
+| Giới hạn bài/ngày | Giai đoạn đầu: toàn hệ thống 1 bài/ngày, chỉ acc `main` (Threads KimQ) được đăng; acc `seeder` có `posts_per_day = 0`. Tắt tự tăng (`auto_scale: false`), chỉ người duyệt mới bật lại | Scheduler | Không xếp lịch vượt mức; bài xếp cho acc `seeder` bị từ chối |
 | Giới hạn reply | ≤30 reply/acc/giờ | Community | Tạm dừng 1h |
 | Tự rollback | reward TB 7 ngày giảm >20% so với 7 ngày trước, hoặc comment tiêu cực >15% | Optimizer | Quay về Learnings/prompt version trước, báo |
 | Tự dừng acc | Cảnh báo/gỡ bài từ nền tảng, reach giảm >70%, hoặc lỗi API 5 lần liên tiếp | Scheduler, Community | Pause acc 48h, báo Telegram |
-| Seeding chéo | ≤3 acc seeder/bài; mỗi acc ≤1 comment/bài và ≤3 comment/ngày; cách nhau ≥10 phút; không acc seeder nào xuất hiện ở >70% số bài trong 14 ngày; comment của các acc seeder trên cùng một bài phải có Jaccard 3-gram <0.5 | Seeder | Bỏ qua acc vi phạm; nếu Page chính bị giảm reach >40% so với 14 ngày trước hoặc có cảnh báo từ Meta → tạm dừng S2 toàn bộ 7 ngày và báo |
-| Inbox | Chỉ gửi trong khung 24h sau khi người dùng tương tác; ≤1 tin/người/7 ngày | Seeder | Bỏ qua S4 |
+| Seeding chéo | ≤3 acc seeder/bài; mỗi acc ≤1 comment/bài và ≤3 comment/ngày; cách nhau ≥10 phút; không acc seeder nào xuất hiện ở >70% số bài trong 14 ngày; comment của các acc seeder trên cùng một bài phải có Jaccard 3-gram <0.5 | Seeder | Bỏ qua acc vi phạm; nếu acc chính bị giảm views >40% so với 14 ngày trước hoặc có cảnh báo từ Meta → tạm dừng S2 toàn bộ 7 ngày và báo |
+| Inbox (Facebook, giai đoạn 2) | Chỉ gửi trong khung 24h sau khi người dùng tương tác; ≤1 tin/người/7 ngày | Seeder | Bỏ qua S4 |
 | Kill switch | Lệnh `/stop` Telegram hoặc `system_state.kill_switch = true` | Tất cả | Mọi job kiểm tra trước khi chạy, dừng ngay |
 
 Ngưỡng nằm trong `config/guardrails.yaml`, không agent nào được tự sửa.
