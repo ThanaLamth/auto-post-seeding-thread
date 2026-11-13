@@ -117,6 +117,7 @@ Mục 1–6 do người viết, hệ thống **không được tự sửa**. M�
 ### L1 — Niche-outlier (Researcher)
 - **Cadence:** hằng tuần. **Acts when:** bài trong ngách ≥10× median view của tác giả, hoặc ≥100K view.
 - **Body:** thu thập → tính tỉ lệ so với median tác giả → LLM phân tích hook/format/chủ đề/thời điểm → đề xuất arm mới.
+- **Không dùng trình duyệt tự động:** mọi hành động seeding đi qua Graph API chính thức; không dùng profile cá nhân, GenLogin hay Agents Local.
 - **Phân vai seeding:** S1 và S4 do Page KimQ (acc chính) làm; S2 do nhóm acc hệ sinh thái (`mode = seeder`), mỗi bài chọn ngẫu nhiên 1–3 acc, mỗi acc chỉ comment khi có ý mới, không comment lại bài cũ và không trả lời qua lại giữa các acc seeder; S3 dựa trên review thật đã đồng ý; S5 do nhân viên thật share. Không acc nào đóng vai khách hàng.
 - **Self-check:** chỉ lấy cấu trúc, không chép lời/hình/footage.
 - **State:** `outliers.source_url` unique; mỗi outlier chuyển thành tối đa 1 arm.
@@ -162,7 +163,7 @@ Mục tiêu: bài mới có tín hiệu tương tác sớm, có social proof và
 | Bước | Mức tự động | Trigger | Hành động |
 |---|---|---|---|
 | S1 Comment ghim CTA | 100% | Ngay sau khi đăng | Acc đăng bài tự comment đầu tiên: link UTM về studio.kimq.tech + gợi ý mẫu để thử. Graph API không hỗ trợ ghim comment, nên đây là comment đầu tiên của bài |
-| S2 Seeding chéo hệ sinh thái | 80% (20% holdout) | 10–90 phút sau khi đăng, rải ngẫu nhiên | Các acc trong nhóm `seeder` (Page founder + Page/acc khác thuộc hệ sinh thái của chủ dự án) comment dưới danh tính thật của mình: mẹo dùng, ví dụ prompt, câu hỏi gợi mở, liên hệ với sản phẩm của chính acc đó. Facebook Page dùng Graph API (`pages_manage_engagement`). Instagram API không cho comment lên bài của acc khác nên acc IG chưa tham gia. Lỗi quyền → loại acc khỏi nhóm và báo |
+| S2 Seeding chéo hệ sinh thái | 80% (20% holdout) | 10–90 phút sau khi đăng, rải ngẫu nhiên | Các Fanpage trong nhóm `seeder` (Page founder + các Page khác thuộc hệ sinh thái của chủ dự án; không dùng profile cá nhân) comment dưới danh tính Page của mình: mẹo dùng, ví dụ prompt, câu hỏi gợi mở, liên hệ với sản phẩm của chính acc đó. Facebook Page dùng Graph API (`pages_manage_engagement`). Instagram API không cho comment lên bài của acc khác nên acc IG chưa tham gia. Lỗi quyền → loại acc khỏi nhóm và báo |
 | S3 Social proof thật | 100% | Hằng ngày | Lấy review/feedback của người đã mua thật và đã đồng ý, tạo brief "khách nói gì" cho Strategist; dùng trích dẫn thật khi trả lời comment hỏi chất lượng |
 | S4 Kích hoạt người tương tác | 100% | Có comment hỏi mua/quan tâm | Facebook: gửi private reply (1 tin cho mỗi comment, theo giới hạn của Meta) kèm link dùng thử (UTM). Instagram để giai đoạn sau |
 | S5 Nhân viên chia sẻ | Bán tự động | Bài thắng theo bandit | Gửi gợi ý nội dung qua Telegram cho nhân viên KimQ share bằng acc thật |
@@ -273,7 +274,7 @@ PII: không lưu tên/nội dung người comment dạng thô trong log; dùng i
 | Sản phẩm | KimQ Studio — https://studio.kimq.tech/ |
 | Đo kết quả | Click/phiên truy cập về web qua UTM + GA4 |
 | Acc B (founder) | Đã có Facebook Page và Instagram |
-| Nhóm seeder hệ sinh thái | Cần danh sách Page/acc (tên, loại Page hay profile cá nhân, admin có cùng Business Manager không) |
+| Nhóm seeder hệ sinh thái | Chỉ Fanpage. Không cần chung Business Manager; mỗi admin Page đăng nhập Meta app 1 lần để cấp `pages_manage_engagement` + `pages_read_engagement`, hệ thống lưu Page token dài hạn. Admin phải có vai trò trong app (app chưa qua App Review chỉ dùng được với người có vai trò). Ngày đầu chạy thử 1 comment/Page; Page nào API báo lỗi quyền thì loại khỏi nhóm |
 | LLM | CLIProxyAPI theo config Codex trên máy |
 | Review khách | Đã có danh sách khách đồng ý, dùng cho L6 S3 |
 | Ngân sách | Giai đoạn này thuần organic, chưa KOC, chưa boost |
