@@ -210,7 +210,7 @@ Thứ tự, fail ở bước nào dừng ở đó:
 
 | Luật | Ngưỡng mặc định | Gắn với | Hành động |
 |---|---|---|---|
-| Giới hạn bài/ngày | 1 bài/acc/ngày; tăng tối đa 3 khi ≥60% bài 7 ngày vượt ngưỡng view; cách nhau ≥3h | Scheduler | Không xếp lịch vượt mức |
+| Giới hạn bài/ngày | Giai đoạn đầu: cố định 1 bài/acc/ngày, tắt tự tăng (`auto_scale: false`). Chỉ người duyệt mới bật lại, khi đó tăng tối đa 3 nếu ≥60% bài 7 ngày vượt ngưỡng view; cách nhau ≥3h | Scheduler | Không xếp lịch vượt mức |
 | Giới hạn reply | ≤30 reply/acc/giờ | Community | Tạm dừng 1h |
 | Tự rollback | reward TB 7 ngày giảm >20% so với 7 ngày trước, hoặc comment tiêu cực >15% | Optimizer | Quay về Learnings/prompt version trước, báo |
 | Tự dừng acc | Cảnh báo/gỡ bài từ nền tảng, reach giảm >70%, hoặc lỗi API 5 lần liên tiếp | Scheduler, Community | Pause acc 48h, báo Telegram |
