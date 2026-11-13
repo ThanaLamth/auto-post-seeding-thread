@@ -283,3 +283,12 @@ PII: không lưu tên/nội dung người comment dạng thô trong log; dùng i
 | Ngân sách | Giai đoạn này thuần organic, chưa KOC, chưa boost |
 
 Việc cần chuẩn bị trước khi code: quyền đọc GA4 Data API (service account), Meta app có use case Threads + danh sách acc Threads (acc chính + seeder) được thêm làm Threads Tester, Telegram bot token.
+
+
+## Update 2026-11-13: Publishing without a Meta app
+
+- Owner has no Facebook account, so no Meta developer app. Decision (option 3): the main account @kimqtech also publishes through GenLogin profile 25889661 driving threads.com with Playwright (`kimq/threads_web.py`).
+- Seeder @mewfukdoing (profile 26586504) replies through the same module (`reply`).
+- Default is dry-run; `--live` is required to actually post. Hard cap 1 post/day stays enforced by the Scheduler before calling `publish`.
+- Analyst reads views/replies from the web profile and Insights page (scrape), clicks from GA4 UTM.
+- Risk: UI selectors can change and browser automation is outside Meta's API terms. Mitigation: selector smoke test daily (dry-run), stop the account on any checkpoint/warning, human-like delays. `kimq/threads_auth.py` remains as the path to switch back to the official API if a Meta app becomes available.

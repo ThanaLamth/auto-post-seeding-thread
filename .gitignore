@@ -3,3 +3,5 @@ secrets/
 __pycache__/
 .pytest_cache/
 *.png
+.tmp/
+.pytest_cache/
