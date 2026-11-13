@@ -39,6 +39,26 @@ CREATE TABLE IF NOT EXISTS comments (
 CREATE TABLE IF NOT EXISTS account_state (
     handle TEXT PRIMARY KEY, paused_until TEXT, consecutive_errors INTEGER DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS metrics (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    post_id INTEGER, checkpoint TEXT, views INTEGER, likes INTEGER, replies INTEGER, reposts INTEGER,
+    shares INTEGER, external_replies INTEGER, clicks INTEGER, engagement_rate REAL, reward REAL,
+    collected_at TEXT, UNIQUE(post_id, checkpoint)
+);
+CREATE TABLE IF NOT EXISTS arms (
+    name TEXT PRIMARY KEY, description TEXT, status TEXT, source TEXT,
+    alpha REAL DEFAULT 1, beta REAL DEFAULT 1, n INTEGER DEFAULT 0,
+    created_at TEXT, updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS outliers (
+    url TEXT PRIMARY KEY, author TEXT, query TEXT, text TEXT, posted_at TEXT,
+    likes INTEGER, replies INTEGER, reposts INTEGER, shares INTEGER, score REAL,
+    analyzed INTEGER DEFAULT 0, arm TEXT, found_at TEXT
+);
+CREATE TABLE IF NOT EXISTS learnings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, version INTEGER, rule TEXT, evidence TEXT,
+    status TEXT, created_at TEXT
+);
 CREATE TABLE IF NOT EXISTS system_state (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS guardrail_events (
     id INTEGER PRIMARY KEY AUTOINCREMENT, rule TEXT, account TEXT, detail TEXT, created_at TEXT
@@ -57,6 +77,11 @@ def connect(path=None) -> sqlite3.Connection:
     conn = sqlite3.connect(str(path), timeout=30)
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(posts)")}
+    for column in ("is_holdout", "s2_holdout", "bandit_applied"):
+        if column not in columns:
+            conn.execute(f"ALTER TABLE posts ADD COLUMN {column} INTEGER DEFAULT 0")
+    conn.commit()
     return conn
 
 

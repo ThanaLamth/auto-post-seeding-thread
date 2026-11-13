@@ -1,4 +1,4 @@
-﻿$py = "C:\Users\admin\AppData\Local\Programs\Python\Python312\pythonw.exe"
+$py = "C:\Users\admin\AppData\Local\Programs\Python\Python312\pythonw.exe"
 $wd = "C:\Users\admin\kimq-growth"
 $user = "$env:USERDOMAIN\$env:USERNAME"
 $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 1) -StartWhenAvailable
@@ -16,3 +16,7 @@ Reg "daily-post" "daily --live" (New-ScheduledTaskTrigger -Daily -At $start)
 Reg "seed" "seed" (Every 10)
 Reg "community" "community" (Every 30)
 Reg "telegram" "telegram" (Every 2)
+Reg "analyst" "analyst" (Every 180)
+Reg "optimize" "optimize" (New-ScheduledTaskTrigger -Daily -At "21:00")
+Reg "research" "research" (New-ScheduledTaskTrigger -Daily -At "06:00")
+Reg "report" "report" (New-ScheduledTaskTrigger -Daily -At "22:00")

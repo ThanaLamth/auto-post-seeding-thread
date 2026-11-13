@@ -25,8 +25,10 @@ def recent_categories(conn, limit: int = 3) -> list[str]:
     return [r["category"] for r in rows if r["category"]]
 
 
-def choose_hook(rng=random) -> str:
-    return rng.choice(list(writer.HOOK_TYPES))
+def choose_hook(conn, rng=random) -> dict:
+    from kimq import bandit
+
+    return bandit.choose(conn, rng)
 
 
 def headline_of(text: str, limit: int = 90) -> str:
@@ -42,12 +44,14 @@ def log_qc(conn, post_key, attempt, variant, step, passed, score=None, reasons=N
     conn.commit()
 
 
-def create_draft(conn, template: dict, hook_type: str, handle: str, post_key: str, rules: dict, client=None):
+def create_draft(conn, template: dict, hook_type: str, handle: str, post_key: str, rules: dict, client=None,
+                 hook_desc: str | None = None):
     brain_text = brand.load_brain()
     link = build_link(template["url"], handle, post_key)
     feedback = ""
     for attempt in range(rules["max_rewrites"] + 1):
-        raw, writer_model = writer.write_variants(brain_text, template, hook_type, feedback, client=client)
+        raw, writer_model = writer.write_variants(brain_text, template, hook_type, feedback, client=client,
+                                                          hook_desc=hook_desc)
         variants = [writer.fill_link(v, link) for v in raw]
         survivors, problems = [], []
         for index, variant in enumerate(variants):
@@ -83,7 +87,7 @@ def create_draft(conn, template: dict, hook_type: str, handle: str, post_key: st
 def schedule_seeding(conn, post_id: int, posted_at: datetime, rules: dict, rng=random) -> list[dict]:
     seeding = rules.get("seeding", {})
     if rng.random() < seeding.get("holdout", 0.2):
-        conn.execute("UPDATE posts SET arm = COALESCE(arm,'') || '|s2_holdout' WHERE id=?", (post_id,))
+        conn.execute("UPDATE posts SET s2_holdout=1 WHERE id=?", (post_id,))
         conn.commit()
         return []
     from kimq.seeder import eligible_seeders
@@ -126,9 +130,11 @@ def run_daily(conn, live: bool = False, client=None, session_factory=None, rng=r
     if not conn.execute("SELECT 1 FROM templates LIMIT 1").fetchone():
         catalog.sync(conn)
     template = catalog.pick(conn, kind="image", avoid_categories=recent_categories(conn), rng=rng)
-    hook_type = choose_hook(rng)
+    arm = choose_hook(conn, rng)
+    hook_type = arm["name"]
     post_key = new_post_key()
-    draft = create_draft(conn, template, hook_type, main["handle"], post_key, rules, client=client)
+    draft = create_draft(conn, template, hook_type, main["handle"], post_key, rules, client=client,
+                         hook_desc=arm["description"])
     if not draft:
         conn.execute("""INSERT INTO posts(post_key, account, template_url, arm, status, created_at)
                         VALUES(?,?,?,?,?,?)""", (post_key, main["handle"], template["url"], hook_type, "qc_failed", now()))
@@ -138,10 +144,11 @@ def run_daily(conn, live: bool = False, client=None, session_factory=None, rng=r
 
     media = producer.produce(template, headline_of(draft["text"]), MEDIA_DIR / f"{post_key}.jpg")
     cursor = conn.execute(
-        """INSERT INTO posts(post_key, account, template_url, arm, text, first_reply, media_path, status, model, created_at)
-           VALUES(?,?,?,?,?,?,?,?,?,?)""",
+        """INSERT INTO posts(post_key, account, template_url, arm, text, first_reply, media_path, status, model,
+           created_at, is_holdout) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
         (post_key, main["handle"], template["url"], hook_type, draft["text"], draft["first_reply"], str(media),
-         "publishing" if live else "dry_run", f"{draft['writer_model']}|{draft['qc_model']}", now()))
+         "publishing" if live else "dry_run", f"{draft['writer_model']}|{draft['qc_model']}", now(),
+         int(arm["holdout"])))
     post_id = cursor.lastrowid
     conn.commit()
 

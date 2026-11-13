@@ -1,0 +1,18 @@
+queries:
+  - tạo ảnh AI
+  - video AI
+  - prompt AI
+  - ảnh AI tiếng Việt
+  - chỉnh ảnh AI
+  - làm video bằng AI
+  - ảnh sản phẩm AI
+  - trend ảnh AI
+  - ảnh chân dung AI
+  - bán hàng online ảnh đẹp
+min_likes: 500
+min_spread: 200
+max_age_days: 45
+per_query: 25
+analyze_top: 8
+max_new_arms: 2
+max_candidates: 4

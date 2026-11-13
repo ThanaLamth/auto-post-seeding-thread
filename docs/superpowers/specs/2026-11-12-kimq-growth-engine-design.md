@@ -304,3 +304,14 @@ Việc cần chuẩn bị trước khi code: quyền đọc GA4 Data API (servic
 - Kill switch: `python -m kimq stop|start`, or Telegram /stop /start /status once TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID are set.
 - Scheduling: `scripts/register_tasks.ps1` (Task Scheduler folder \KimQ\): daily-post 19:30, seed 10 min, community 30 min, telegram 2 min.
 - Not yet (MKT team next): Researcher L1, Analyst/GA4 + Insights, bandit Optimizer, Learnings, Reporter.
+
+
+## Update 2026-11-13: MKT team implemented
+
+- Analyst `python -m kimq analyst` (every 3h): metrics checkpoints 24h/48h/7d per post, views + likes + reposts scraped from threads.com, `external_replies` excludes ecosystem accounts. Reward = robust z-score vs history (needs >=3 posts). GA4 clicks deferred (`clicks_for()` returns None) until the service account JSON is provided; reward currently uses engagement + views only.
+- Bandit (`kimq/bandit.py`): Thompson sampling over hook arms, decay 0.97, 10% holdout on baseline `ket_qua`, 20% traffic to candidate arms, promote after 3 wins, retire if P(win) < 0.2 after >=8 trials (baseline never retired).
+- Optimizer `python -m kimq optimize` (daily 21:00): feeds 48h rewards to bandit; auto-rollback Learnings if 7-day engagement drops >20%; pauses S2 seeding 7 days if views drop >40%; writes weekly Learnings via LLM once >=6 posts exist.
+- Learnings (`kimq/learnings.py`): versioned rules written into section 7 of `product-marketing.md` (Brand Brain), every version restorable.
+- Researcher `python -m kimq research` (daily 06:00): Threads search via seeder profile over `config/research.yaml` queries, outlier = likes >=500 or reposts+shares >=200 within 45 days; LLM proposes up to 2 new candidate hook arms (max 4 candidates). First live run: 5 outliers, 2 new arms.
+- Reporter `python -m kimq report` (daily 22:00): posts, seeding, community, bandit leaderboard, kill switch status (Telegram when configured).
+- Pending from owner: GA4 service account, Telegram bot token/chat id, separate proxies per GenLogin profile.

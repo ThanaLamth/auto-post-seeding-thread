@@ -30,6 +30,10 @@ def _main(argv=None):
     seed.add_argument("--dry", action="store_true")
     community = sub.add_parser("community", help="đọc và trả lời comment")
     community.add_argument("--dry", action="store_true")
+    sub.add_parser("analyst", help="thu số liệu bài tới mốc 24h/48h/7d")
+    sub.add_parser("optimize", help="cập nhật bandit, rollback, learnings")
+    sub.add_parser("research", help="tìm bài viral, đề xuất hook mới")
+    sub.add_parser("report", help="gửi báo cáo ngày")
     sub.add_parser("sync-templates")
     sub.add_parser("stop")
     sub.add_parser("start")
@@ -47,6 +51,21 @@ def _main(argv=None):
     elif args.cmd == "community":
         from kimq.community import run
         result = run(conn, live=not args.dry)
+    elif args.cmd == "analyst":
+        from kimq.analyst import run
+        result = run(conn)
+    elif args.cmd == "optimize":
+        from kimq.optimizer import run
+        result = run(conn)
+    elif args.cmd == "research":
+        from kimq.researcher import run
+        result = run(conn)
+    elif args.cmd == "report":
+        from kimq.notify import notify
+        from kimq.report import daily_report
+        text = daily_report(conn)
+        notify(text)
+        result = {"report": text}
     elif args.cmd == "sync-templates":
         from kimq.catalog import sync
         result = {"templates": sync(conn)}

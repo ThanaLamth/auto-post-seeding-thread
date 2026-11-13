@@ -39,6 +39,37 @@ def clean_reply_lines(lines: list[str]) -> str:
     return "\n".join(body).strip()
 
 
+def parse_count(text: str) -> int:
+    match = re.search(r"([\d.,]+)\s*([KkMm]?)", text or "")
+    if not match:
+        return 0
+    number = float(match.group(1).replace(",", ""))
+    return int(round(number * {"k": 1_000, "m": 1_000_000}.get(match.group(2).lower(), 1)))
+
+
+ACTIONS_JS = """(container) => {
+  const repost = container.querySelector('[role=button][aria-haspopup=dialog]');
+  if (!repost) return null;
+  let bar = repost.parentElement;
+  while (bar && bar.querySelectorAll(':scope [role=button]').length < 4) bar = bar.parentElement;
+  const buttons = [...bar.querySelectorAll('[role=button]')];
+  const at = buttons.indexOf(repost);
+  return buttons.slice(at - 2, at + 2).map(b => b.innerText.trim());
+}"""
+
+CARDS_JS = """(limit) => [...document.querySelectorAll('[data-pressable-container]')].slice(0, limit).map(c => {
+  const link = [...c.querySelectorAll('a[href*="/post/"]')].map(a => a.href.split('?')[0]).find(h => !h.endsWith('/media'));
+  const time = c.querySelector('time');
+  const actions = (""" + ACTIONS_JS + """)(c);
+  return {url: link || null, time: time ? time.dateTime : null, actions, lines: c.innerText.split('\\n')};
+})"""
+
+
+def card_metrics(actions) -> dict:
+    values = [parse_count(a) for a in (actions or [])] + [0, 0, 0, 0]
+    return dict(zip(("likes", "replies", "reposts", "shares"), values[:4]))
+
+
 def _pause(low=1.0, high=2.5):
     time.sleep(random.uniform(low, high))
 
@@ -145,6 +176,32 @@ class Session:
             return {"status": "dry_run"}
         _submit(page, dialog)
         return {"status": "replied"}
+
+    def post_metrics(self, post_url: str) -> dict:
+        _goto(self.page, post_url)
+        body = self.page.locator("body").inner_text()
+        views = re.search(r"([\d.,]+\s*[KkMm]?)\s+views?", body)
+        cards = self.page.evaluate(CARDS_JS, 1)
+        metrics = card_metrics(cards[0]["actions"] if cards else None)
+        metrics["views"] = parse_count(views.group(1)) if views else 0
+        return metrics
+
+    def search(self, query: str, limit: int = 30, scrolls: int = 4) -> list[dict]:
+        from urllib.parse import quote
+
+        _goto(self.page, f"{HOME}search?q={quote(query)}&serp_type=default")
+        for _ in range(scrolls):
+            self.page.mouse.wheel(0, 2500)
+            _pause(2, 3.5)
+        results = []
+        for card in self.page.evaluate(CARDS_JS, limit * 2):
+            if not card["url"] or not POST_URL_RE.match(card["url"]):
+                continue
+            author, _ = parse_post_url(card["url"])
+            results.append({"url": card["url"], "author": author, "posted_at": card["time"],
+                            "text": clean_reply_lines(card["lines"]), **card_metrics(card["actions"])})
+        unique = {r["url"]: r for r in results}
+        return list(unique.values())[:limit]
 
     def read_replies(self, post_url: str) -> list[dict]:
         _goto(self.page, post_url)

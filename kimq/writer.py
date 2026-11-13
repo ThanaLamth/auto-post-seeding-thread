@@ -34,12 +34,14 @@ Trả về đúng 3 khối, không thêm gì khác:
 <variant><text>...</text><first_reply>...</first_reply></variant>"""
 
 
-def write_variants(brain: str, template: dict, hook_type: str, feedback: str = "", client=None):
+def write_variants(brain: str, template: dict, hook_type: str, feedback: str = "", client=None,
+                   hook_desc: str | None = None):
     data = {**template, "prompt": (template.get("prompt") or "")[:1200]}
     extra = f"\nBản trước bị QC trả về, sửa theo góp ý:\n{feedback}\n" if feedback else ""
     result, model = llm.chat("writer", WRITER_SYSTEM,
                              WRITER_USER.format(brain=brain, hook_type=hook_type,
-                                                hook_desc=HOOK_TYPES[hook_type], feedback=extra, **data),
+                                                hook_desc=hook_desc or HOOK_TYPES.get(hook_type, hook_type),
+                                                feedback=extra, **data),
                              client=client)
     variants = []
     for block in llm.extract_tags(result, "variant"):
