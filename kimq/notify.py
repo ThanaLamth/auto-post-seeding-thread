@@ -52,7 +52,7 @@ def poll_commands(conn) -> list[str]:
         message = update.get("message") or {}
         if str(message.get("chat", {}).get("id")) != chat_id:
             continue
-        command = (message.get("text") or "").strip().split()[0].lower() if message.get("text") else ""
+        command = (message.get("text") or "").strip().split()[0].split("@")[0].lower() if message.get("text") else ""
         if command == "/stop":
             set_kill_switch(conn, True, "telegram")
             notify("Đã bật kill switch. Mọi job dừng. Gõ /start để chạy lại.")
