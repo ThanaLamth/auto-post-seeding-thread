@@ -203,6 +203,22 @@ class Session:
         unique = {r["url"]: r for r in results}
         return list(unique.values())[:limit]
 
+    def profile_posts(self, username: str, limit: int = 25, scrolls: int = 3) -> list[dict]:
+        _goto(self.page, f"{HOME}@{username}")
+        for _ in range(scrolls):
+            self.page.mouse.wheel(0, 2500)
+            _pause(2, 3.5)
+        results = {}
+        for card in self.page.evaluate(CARDS_JS, limit * 2):
+            if not card["url"] or not POST_URL_RE.match(card["url"]):
+                continue
+            author, _ = parse_post_url(card["url"])
+            if author.lower() != username.lower():
+                continue
+            results[card["url"]] = {"url": card["url"], "author": author, "posted_at": card["time"],
+                                    "text": clean_reply_lines(card["lines"]), **card_metrics(card["actions"])}
+        return list(results.values())[:limit]
+
     def read_replies(self, post_url: str) -> list[dict]:
         _goto(self.page, post_url)
         own = post_url.split("?")[0]

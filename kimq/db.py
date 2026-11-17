@@ -59,6 +59,18 @@ CREATE TABLE IF NOT EXISTS learnings (
     id INTEGER PRIMARY KEY AUTOINCREMENT, version INTEGER, rule TEXT, evidence TEXT,
     status TEXT, created_at TEXT
 );
+CREATE TABLE IF NOT EXISTS research_sources (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, value TEXT, status TEXT DEFAULT 'active', origin TEXT,
+    runs INTEGER DEFAULT 0, outliers INTEGER DEFAULT 0, wins INTEGER DEFAULT 0,
+    last_run_at TEXT, last_outlier_at TEXT, added_at TEXT, UNIQUE(kind, value)
+);
+CREATE TABLE IF NOT EXISTS creator_posts (
+    url TEXT PRIMARY KEY, author TEXT, likes INTEGER, replies INTEGER, reposts INTEGER, shares INTEGER,
+    posted_at TEXT, seen_at TEXT
+);
+CREATE TABLE IF NOT EXISTS research_ideas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, week TEXT, kind TEXT, text TEXT, created_at TEXT
+);
 CREATE TABLE IF NOT EXISTS system_state (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS guardrail_events (
     id INTEGER PRIMARY KEY AUTOINCREMENT, rule TEXT, account TEXT, detail TEXT, created_at TEXT
@@ -81,6 +93,10 @@ def connect(path=None) -> sqlite3.Connection:
     for column in ("is_holdout", "s2_holdout", "bandit_applied"):
         if column not in columns:
             conn.execute(f"ALTER TABLE posts ADD COLUMN {column} INTEGER DEFAULT 0")
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(outliers)")}
+    for column, kind in (("source_id", "INTEGER"), ("ratio", "REAL"), ("tags", "TEXT")):
+        if column not in columns:
+            conn.execute(f"ALTER TABLE outliers ADD COLUMN {column} {kind}")
     conn.commit()
     return conn
 

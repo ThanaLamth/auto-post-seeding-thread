@@ -124,21 +124,84 @@ def test_rollback_and_s2_pause(conn, tmp_path, monkeypatch):
     assert get_state(conn, "s2_paused_until")
 
 
-def test_researcher_outlier_and_analyze(conn):
+def test_researcher_absolute_fallback(conn):
     cfg = researcher.config()
     fresh = datetime.now(timezone.utc).isoformat()
     assert researcher.is_outlier({"likes": 800, "posted_at": fresh}, cfg)
     assert not researcher.is_outlier({"likes": 10, "reposts": 5, "posted_at": fresh}, cfg)
     old = (datetime.now(timezone.utc) - timedelta(days=200)).isoformat()
-    assert not researcher.is_outlier({"likes": 9999, "posted_at": old}, cfg)
+    assert researcher.outlier_ratio(conn, {"author": "x", "likes": 9999, "posted_at": old}, cfg) is None
 
-    class Search:
-        def search(self, query, limit=25):
-            return [{"url": f"https://www.threads.com/@x/post/{abs(hash(query))}", "author": "x", "posted_at": fresh,
-                     "text": "Bí kíp 3 bước", "likes": 900, "replies": 10, "reposts": 50, "shares": 20}]
-    assert researcher.collect(conn, Search(), cfg) == len(cfg["queries"])
-    llm = FakeLLM({"nghiên cứu": lambda m, p: {"arms": [{"name": "Bí kíp 3 bước!", "description": "Hook dạng 3 bước",
-                                                       "inspired_by": [0]}]}})
-    added = researcher.analyze(conn, cfg, client=llm)
-    assert added == ["bkp3bc"] or added and added[0].isascii()
-    assert conn.execute("SELECT status FROM arms WHERE name=?", (added[0],)).fetchone()[0] == "candidate"
+
+def _profile(author, likes_list, fresh, text="Mẹo tạo ảnh AI bằng câu lệnh tiếng Việt"):
+    return [{"url": f"https://www.threads.com/@{author}/post/P{i}{likes}", "author": author, "posted_at": fresh,
+             "text": text, "likes": likes, "replies": 1, "reposts": 0, "shares": 0} for i, likes in enumerate(likes_list)]
+
+
+class FakeReader:
+    def __init__(self, fresh):
+        self.fresh = fresh
+
+    def profile_posts(self, username, limit=20):
+        return _profile(username, [40] * 9 + [400], self.fresh)
+
+    def search(self, query, limit=25):
+        return _profile("newbie", [900], self.fresh, "Thử prompt ảnh AI này đi các bạn ơi")
+
+
+def test_research_ratio_outlier_discovery_and_learning(conn, monkeypatch, tmp_path):
+    monkeypatch.setattr(researcher, "WATCHLIST", tmp_path / "watchlist.yaml")
+    researcher.save_watchlist(["smallcreator"])
+    cfg = {**researcher.config(), "keywords": ["tạo ảnh AI"], "creators_per_day": 5, "keywords_per_day": 1}
+    monkeypatch.setattr(researcher, "config", lambda: cfg)
+    fresh = datetime.now(timezone.utc).isoformat()
+    researcher.sync_sources(conn, cfg)
+    sources = researcher.pick_sources(conn, cfg, random.Random(1))
+    assert {s["kind"] for s in sources} == {"keyword", "creator"}
+    result = researcher.collect(conn, FakeReader(fresh), cfg, sources)
+    rows = {r["author"]: r for r in conn.execute("SELECT * FROM outliers")}
+    assert rows["smallcreator"]["ratio"] == 10.0
+    assert rows["newbie"]["ratio"] == 0.0
+    assert result["discovered"] == 1
+    assert conn.execute("SELECT status FROM research_sources WHERE value='newbie'").fetchone()[0] == "active"
+    assert researcher.budget_left(conn, cfg) == cfg["monthly_post_budget"] - result["fetched"]
+
+    tags = {"hook_type": "ket_qua", "format": "anh", "topic": "ảnh AI", "cta": "none", "length": "ngan",
+            "emotion": "tò mò", "formula": "Khoe kết quả trước, câu lệnh sau"}
+    llm = FakeLLM({"phân loại": lambda m, p: tags,
+                   "trưởng nhóm": lambda m, p: {"arms": [{"name": "Khoe trước!", "description": "Mở bằng kết quả",
+                                                         "inspired_by": [0]}],
+                                                "topics": ["ảnh isometric"], "keywords": ["ảnh AI isometric"],
+                                                "creators": ["smallcreator", "nguoila"]}})
+    cfg["synth_min_tagged"] = 2
+    assert researcher.tag(conn, cfg, client=llm) == 2
+    assert "Khoe kết quả trước" in researcher.inspiration(conn)
+    synth = researcher.synthesize(conn, cfg, client=llm)
+    assert synth["new_arms"] == ["khoe_truoc"]
+    assert synth["new_keywords"] == ["ảnh AI isometric"]
+    assert synth["new_creators"] == []
+    assert not researcher.synth_due(conn, cfg)
+
+    conn.execute("UPDATE arms SET status='active' WHERE name='khoe_truoc'")
+    researcher.credit_wins(conn)
+    wins = conn.execute("SELECT SUM(wins) FROM research_sources").fetchone()[0]
+    assert wins == 1
+
+
+def test_research_sources_cooldown_and_retire(conn):
+    cfg = researcher.config()
+    old = (datetime.now(timezone.utc) - timedelta(days=20)).isoformat(timespec="seconds")
+    older = (datetime.now(timezone.utc) - timedelta(days=40)).isoformat(timespec="seconds")
+    researcher.add_source(conn, "creator", "a", "test")
+    researcher.add_source(conn, "creator", "b", "test")
+    conn.execute("UPDATE research_sources SET runs=5, added_at=?, last_outlier_at=? WHERE value='a'", (old, old))
+    conn.execute("UPDATE research_sources SET runs=5, added_at=?, last_outlier_at=NULL WHERE value='b'", (older,))
+    researcher.refresh_statuses(conn, cfg)
+    status = dict(conn.execute("SELECT value, status FROM research_sources").fetchall())
+    assert status == {"a": "cooldown", "b": "retired"}
+
+
+def test_research_run_respects_kill_switch(conn):
+    from kimq.guards import set_kill_switch
+    set_kill_switch(conn, True, "test")
+    assert researcher.run(conn, session_factory=factory(None)) == {}

@@ -315,3 +315,15 @@ Việc cần chuẩn bị trước khi code: quyền đọc GA4 Data API (servic
 - Researcher `python -m kimq research` (daily 06:00): Threads search via seeder profile over `config/research.yaml` queries, outlier = likes >=500 or reposts+shares >=200 within 45 days; LLM proposes up to 2 new candidate hook arms (max 4 candidates). First live run: 5 outliers, 2 new arms.
 - Reporter `python -m kimq report` (daily 22:00): posts, seeding, community, bandit leaderboard, kill switch status (Telegram when configured).
 - Pending from owner: GA4 service account, Telegram bot token/chat id, separate proxies per GenLogin profile.
+
+## Update 2026-11-17: Research v2 (cost-optimized, self-learning)
+
+- Sources table `research_sources` (keyword | creator) with status active/cooldown/retired. Daily pick = Thompson sampling on Beta(1+outliers+2*wins, 1+misses): 4 keywords + 10 creators/day, monthly fetch budget (`monthly_post_budget`).
+- T1 collect (code, free): search + creator profile pages via GenLogin reader (`reader_profile` in `config/research.yaml`, defaults to seeder). Every post stored in `creator_posts` for per-creator baselines.
+- T2 filter (code, free): outlier = likes >= 5x creator median (>=8 known posts, >=50 likes, <=30 days) with absolute fallback (>=500 likes or >=200 reposts+shares) for unknown creators; niche filter for creator pages. Vietnamese authors of keyword outliers are auto-added as creators (max 40).
+- T3 tag (`tagger` role, cheap Flash model, 15/day): hook_type, format, topic, cta, length, emotion, one-line formula.
+- T4 synthesize (`research` role, every 7 days): tag stats + top formulas + bandit leaderboard -> <=2 candidate hook arms, 3-5 weekly topics (`research_ideas`), <=3 new keywords, <=5 creators.
+- Learning loop: wins credited to sources whose outliers inspired arms that became active; sources with no outlier for 14 days -> cooldown (scanned weekly), 28 days -> retired (min 4 keywords kept).
+- Writer gets top 3 recent formulas as structural inspiration.
+- CLI: `research [--synth] [--discover N]`, `sources`. `--discover 30` bootstraps the watchlist (`config/watchlist.yaml`).
+- Apify actor as alternative reader: pending owner's API token.

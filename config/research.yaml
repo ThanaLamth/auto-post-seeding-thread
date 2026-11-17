@@ -1,4 +1,5 @@
-queries:
+# Research v2: nguồn (keyword + creator) -> lọc outlier bằng code -> gắn nhãn (model rẻ) -> tổng hợp (1 lần/tuần)
+keywords:
   - tạo ảnh AI
   - video AI
   - prompt AI
@@ -9,10 +10,48 @@ queries:
   - trend ảnh AI
   - ảnh chân dung AI
   - bán hàng online ảnh đẹp
+keywords_per_day: 4
+creators_per_day: 10
+per_query: 25
+per_creator: 20
+monthly_post_budget: 6000
+
+# outlier: so với trung vị like của chính tác giả (cần >= min_creator_posts bài), fallback ngưỡng tuyệt đối
+min_creator_posts: 8
+ratio_min: 5
+ratio_min_likes: 50
 min_likes: 500
 min_spread: 200
-max_age_days: 45
-per_query: 25
-analyze_top: 8
+max_age_days: 30
+niche_terms: [ai, prompt, "câu lệnh", "ảnh", video, gemini, chatgpt, gpt, midjourney, veo, kling, "nano banana", flux, sora, "chỉnh ảnh", "tạo ảnh"]
+
+# vòng học của nguồn
+max_creators: 40
+max_keywords: 15
+min_keywords: 4
+min_runs_before_judge: 3
+cooldown_after_days: 14
+retire_after_days: 28
+cooldown_every_days: 7
+
+# gắn nhãn + tổng hợp
+tag_per_day: 15
+synth_every_days: 7
+synth_window_days: 30
+synth_min_tagged: 5
 max_new_arms: 2
 max_candidates: 4
+
+# đặt reader_profile = id GenLogin của acc chỉ-đọc để không dùng nick seeder
+reader_profile: null
+discover_extra:
+  - Nano Banana
+  - Veo 3
+  - Kling AI
+  - ChatGPT tạo ảnh
+  - Gemini prompt
+  - AI marketing
+  - prompt ChatGPT
+  - học AI
+  - công cụ AI
+  - AI cho người mới

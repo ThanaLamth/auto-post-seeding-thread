@@ -31,6 +31,15 @@ def choose_hook(conn, rng=random) -> dict:
     return bandit.choose(conn, rng)
 
 
+def research_inspiration(conn) -> str:
+    from kimq.researcher import inspiration
+
+    try:
+        return inspiration(conn)
+    except Exception:
+        return ""
+
+
 def headline_of(text: str, limit: int = 90) -> str:
     first = qc.EMOJI_RE.sub("", text.strip().split("\n")[0]).strip()
     return first if len(first) <= limit else first[: limit - 1].rsplit(" ", 1)[0] + "…"
@@ -134,7 +143,7 @@ def run_daily(conn, live: bool = False, client=None, session_factory=None, rng=r
     hook_type = arm["name"]
     post_key = new_post_key()
     draft = create_draft(conn, template, hook_type, main["handle"], post_key, rules, client=client,
-                         hook_desc=arm["description"])
+                         hook_desc=arm["description"] + research_inspiration(conn))
     if not draft:
         conn.execute("""INSERT INTO posts(post_key, account, template_url, arm, status, created_at)
                         VALUES(?,?,?,?,?,?)""", (post_key, main["handle"], template["url"], hook_type, "qc_failed", now()))

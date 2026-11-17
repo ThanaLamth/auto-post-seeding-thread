@@ -3,3 +3,4 @@ roles:
   qc: [gemini-3.8-flash-high, gemini-4-argon-high, gemini-3.5-flash-lite]
   research: [claude-opus-5, claude-opus-5-5, gemini-4-argon-high]
   triage: [claude-haiku-5-5, gemini-3.5-flash-lite]
+  tagger: [gemini-3.5-flash-lite, gemini-3.8-flash-high, claude-haiku-5-5]

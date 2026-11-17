@@ -47,6 +47,13 @@ def daily_report(conn) -> str:
         reward = "chưa đủ dữ liệu" if m["reward"] is None else f"{m['reward']:+.2f}"
         lines.append(f"Số liệu {m['post_key']} @{m['checkpoint']}: {m['views']} views, {m['likes']} tim, "
                      f"{m['external_replies']} reply ngoài, {m['reposts']} repost, {m['shares']} share · reward {reward}")
+    from kimq.researcher import usage_key
+    from kimq.db import get_state
+    src = {r[0]: r[1] for r in conn.execute(
+        "SELECT kind, COUNT(*) FROM research_sources WHERE status IN ('active','cooldown') GROUP BY kind")}
+    found = conn.execute("SELECT COUNT(*) FROM outliers WHERE found_at>=?", (since,)).fetchone()[0]
+    lines.append(f"Research: {src.get('creator', 0)} creator, {src.get('keyword', 0)} keyword, "
+                 f"{found} outlier 48h, {get_state(conn, usage_key(), '0')} bài quét tháng này")
     board = bandit.leaderboard(conn)[:6]
     lines.append("Bandit: " + ", ".join(f"{a['name']} {a['p_win']:.2f} (n={a['n']}, {a['status']})" for a in board))
     for e in events:

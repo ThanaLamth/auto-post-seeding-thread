@@ -32,7 +32,10 @@ def _main(argv=None):
     community.add_argument("--dry", action="store_true")
     sub.add_parser("analyst", help="thu số liệu bài tới mốc 24h/48h/7d")
     sub.add_parser("optimize", help="cập nhật bandit, rollback, learnings")
-    sub.add_parser("research", help="tìm bài viral, đề xuất hook mới")
+    research = sub.add_parser("research", help="research v2: quet nguon, loc outlier, gan nhan, tong hop tuan")
+    research.add_argument("--synth", action="store_true", help="ep tong hop ngay")
+    research.add_argument("--discover", type=int, default=0, help="tim N creator ngach AI VN cho watchlist")
+    sub.add_parser("sources", help="xem nguon research va diem")
     sub.add_parser("report", help="gửi báo cáo ngày")
     sub.add_parser("sync-templates")
     sub.add_parser("stop")
@@ -59,7 +62,10 @@ def _main(argv=None):
         result = run(conn)
     elif args.cmd == "research":
         from kimq.researcher import run
-        result = run(conn)
+        result = run(conn, force_synth=args.synth, discover_top=args.discover)
+    elif args.cmd == "sources":
+        from kimq.researcher import sources_table
+        result = sources_table(conn)
     elif args.cmd == "report":
         from kimq.notify import notify
         from kimq.report import daily_report
