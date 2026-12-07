@@ -4,6 +4,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
+from kimq import chrome
 from kimq.genlogin import browser_for
 from kimq.lock import file_lock
 
@@ -237,10 +238,19 @@ class Session:
 
 
 @contextmanager
-def session_for(profile_id: int):
+def session_for(profile_id):
+    if chrome.is_chrome(profile_id):
+        with file_lock(f"chrome-{chrome.profile_name(profile_id)}"):
+            with chrome.browser_for(profile_id) as ctx:
+                yield Session(ctx)
+        return
     with file_lock(f"genlogin-{profile_id}"):
         with browser_for(profile_id) as ctx:
             yield Session(ctx)
+
+
+def _profile(value: str):
+    return value if chrome.is_chrome(value) else int(value)
 
 
 def main(argv=None):
@@ -250,20 +260,20 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="threads_web")
     sub = parser.add_subparsers(dest="cmd", required=True)
     pub = sub.add_parser("publish")
-    pub.add_argument("--profile", type=int, required=True)
+    pub.add_argument("--profile", type=_profile, required=True)
     pub.add_argument("--username", required=True)
     pub.add_argument("--text-file", required=True)
     pub.add_argument("--image")
     pub.add_argument("--live", action="store_true")
     pub.add_argument("--screenshot")
     rep = sub.add_parser("reply")
-    rep.add_argument("--profile", type=int, required=True)
+    rep.add_argument("--profile", type=_profile, required=True)
     rep.add_argument("--url", required=True)
     rep.add_argument("--text-file", required=True)
     rep.add_argument("--live", action="store_true")
     rep.add_argument("--screenshot")
     read = sub.add_parser("replies")
-    read.add_argument("--profile", type=int, required=True)
+    read.add_argument("--profile", type=_profile, required=True)
     read.add_argument("--url", required=True)
     args = parser.parse_args(argv)
     with session_for(args.profile) as session:

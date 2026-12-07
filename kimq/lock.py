@@ -1,15 +1,36 @@
-import msvcrt
 import os
 import time
 from contextlib import contextmanager
 
 from kimq.config import ROOT
 
+try:
+    import msvcrt
+except ImportError:
+    msvcrt = None
+    import fcntl
+
 LOCK_DIR = ROOT / "data" / "locks"
 
 
 class LockTimeout(RuntimeError):
     pass
+
+
+def _try_lock(handle) -> None:
+    if msvcrt:
+        handle.seek(0)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+    else:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def _unlock(handle) -> None:
+    if msvcrt:
+        handle.seek(0)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+    else:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
 
 @contextmanager
@@ -19,8 +40,7 @@ def file_lock(name: str, wait_seconds: float = 900, poll: float = 5):
     deadline = time.monotonic() + wait_seconds
     while True:
         try:
-            handle.seek(0)
-            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            _try_lock(handle)
             break
         except OSError:
             if time.monotonic() >= deadline:
@@ -30,6 +50,5 @@ def file_lock(name: str, wait_seconds: float = 900, poll: float = 5):
     try:
         yield
     finally:
-        handle.seek(0)
-        msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+        _unlock(handle)
         handle.close()

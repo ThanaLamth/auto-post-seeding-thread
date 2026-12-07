@@ -1,0 +1,8 @@
+# Chrome profile cho tung nick (thay GenLogin). Dung trong accounts.yaml / research.yaml: "chrome:<ten>"
+# proxy (tuy chon): {server: "http://host:port", username: "...", password: "..."}
+defaults:
+  locale: vi-VN
+  timezone: Asia/Ho_Chi_Minh
+  viewport: [1366, 768]
+profiles:
+  reader: {}
